@@ -37,7 +37,7 @@ import test_workflow_stage_cli as stage_cli_tests
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github/workflows/mahoon-static-publisher.yml"
-A6_ACCEPTED_WORKFLOW_SHA = '070a5fa66a409d7eef8961d11f4195046283f47a24aab48e47d26352b3360288'
+A6_ACCEPTED_WORKFLOW_SHA = 'b013150181e9a440d71f29ba3117719ede83a89f0d52f10e5159e25ca3b88adb'
 
 
 def _run_case(case_type, method: str) -> None:
