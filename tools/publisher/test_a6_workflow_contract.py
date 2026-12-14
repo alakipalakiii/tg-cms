@@ -576,6 +576,16 @@ class A6WorkflowContractTests(unittest.TestCase):
             self.assertIn("RESUME_JOURNAL=POST_PROMOTION_FINALIZATION_RETRY_PENDING; REVISION=122",
                           accepted_applied_retry.stdout)
 
+            direct = copy.deepcopy(post_finalize_applied)
+            attempts = direct["active"]["operations"]["promote"]["attempts"]
+            attempts.pop(0)
+            self.assertNotEqual(0, run(direct, REQUESTED_MODE="POST_PROMOTION_FINALIZE").returncode)
+            attempts[0]["attempt_number"] = 1
+            accepted = run(direct, REQUESTED_MODE="POST_PROMOTION_FINALIZE")
+            self.assertEqual(0, accepted.returncode, accepted.stderr)
+            attempts[0]["evidence"] = None
+            self.assertNotEqual(0, run(direct, REQUESTED_MODE="POST_PROMOTION_FINALIZE").returncode)
+
             for preproof_source in ("", "0", "invalid"):
                 with self.subTest(preproof_source=preproof_source):
                     rejected = run(post_finalize_applied, REQUESTED_MODE="POST_PROMOTION_FINALIZE",

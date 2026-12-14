@@ -683,26 +683,28 @@ jobs:
               and valid_sha(promote_attempts[1].get("intent_artifact_sha256"))
               and promote_attempts[1].get("result_digest") is None
           )
+          last_promotion = promote_attempts[-1] if promote_attempts else {}
           post_promotion_reported = (
               post_finalize and in_flight and active["state"] == "operation_reported"
               and active["recovery_status"] == "NONE"
               and promote["intent_state"] == "RECORDED"
               and promote["result_state"] == "APPLIED"
-              and len(promote_attempts) == 2
-              and promote_attempts[0].get("attempt_number") == 1
-              and promote_attempts[0].get("intent_state") == "RECORDED"
-              and promote_attempts[0].get("result_state") == "NOT_APPLIED"
-              and valid_sha(promote_attempts[0].get("intent_artifact_sha256"))
-              and valid_sha(promote_attempts[0].get("result_digest"))
-              and promote_attempts[1].get("attempt_number") == 2
-              and promote_attempts[1].get("intent_state") == "RECORDED"
-              and promote_attempts[1].get("result_state") == "APPLIED"
-              and valid_sha(promote_attempts[1].get("intent_artifact_sha256"))
-              and valid_sha(promote_attempts[1].get("result_digest"))
-              and isinstance(promote_attempts[1].get("evidence"), dict)
-              and promote_attempts[1]["evidence"].get("type") == "mutation_result_artifact"
-              and valid_sha(promote_attempts[1]["evidence"].get("reference"))
-              and valid_sha(promote_attempts[1]["evidence"].get("sha256"))
+              and (len(promote_attempts) == 1 or (
+                  len(promote_attempts) == 2
+                  and promote_attempts[0].get("attempt_number") == 1
+                  and promote_attempts[0].get("intent_state") == "RECORDED"
+                  and promote_attempts[0].get("result_state") == "NOT_APPLIED"
+                  and valid_sha(promote_attempts[0].get("intent_artifact_sha256"))
+                  and valid_sha(promote_attempts[0].get("result_digest"))))
+              and last_promotion.get("attempt_number") == len(promote_attempts)
+              and last_promotion.get("intent_state") == "RECORDED"
+              and last_promotion.get("result_state") == "APPLIED"
+              and valid_sha(last_promotion.get("intent_artifact_sha256"))
+              and valid_sha(last_promotion.get("result_digest"))
+              and isinstance(last_promotion.get("evidence"), dict)
+              and last_promotion["evidence"].get("type") == "mutation_result_artifact"
+              and valid_sha(last_promotion["evidence"].get("reference"))
+              and valid_sha(last_promotion["evidence"].get("sha256"))
           )
           reconciled_promote_retry = (
               in_flight and active["state"] == "operation_reported"
@@ -2455,15 +2457,16 @@ jobs:
                                            referenced_artifacts=refs)
           promotion = active["operations"]["promote"]
           attempts = promotion["attempts"]
-          assert len(attempts) == 2
-          attempt = attempts[1]
+          assert len(attempts) in (1, 2)
+          attempt = attempts[-1]
           def valid_sha(value):
               return isinstance(value, str) and len(value) == 64 and all(c in "0123456789abcdef" for c in value)
           assert attempts[0]["attempt_number"] == 1 and attempts[0]["intent_state"] == "RECORDED"
-          assert attempts[0]["result_state"] == "NOT_APPLIED"
-          assert valid_sha(attempts[0].get("intent_artifact_sha256")) and valid_sha(attempts[0].get("result_digest"))
-          assert attempts[1]["attempt_number"] == 2 and attempts[1]["intent_state"] == "RECORDED"
-          pending = (active["state"] == "intent_recorded" and promotion["result_state"] == "NOT_REPORTED"
+          if len(attempts) == 2:
+              assert attempts[0]["result_state"] == "NOT_APPLIED"
+              assert valid_sha(attempts[0].get("intent_artifact_sha256")) and valid_sha(attempts[0].get("result_digest"))
+          assert attempt["attempt_number"] == len(attempts) and attempt["intent_state"] == "RECORDED"
+          pending = (len(attempts) == 2 and active["state"] == "intent_recorded" and promotion["result_state"] == "NOT_REPORTED"
                      and attempt["result_state"] == "NOT_REPORTED" and attempt["result_digest"] is None)
           evidence = attempt.get("evidence")
           already_applied = (
