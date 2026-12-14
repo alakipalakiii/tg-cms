@@ -125,6 +125,39 @@ def a6_failure(results: Mapping[str, dict], journal_path: Path) -> str | None:
     return None
 
 
+def _verified_resume(tx, proof, persistence, references):
+    # RESUME_ADMITTED reuses the original admission. Bind both runs to journaled receipts.
+    if len(tx['execution_attempts']) != 1:
+        return False
+    source = tx['execution_attempts'][0]['run_id']
+    producer = proof['producer']
+    results = proof['payload']['operation_result_sha256s']
+    if (persistence['producer']['workflow_run_id'] != producer['workflow_run_id']
+            or persistence['payload']['operation_result_sha256s'] != results
+            or results.get('rollback') or tx['build_bundle_sha256'] != proof['payload']['build_bundle_sha256']):
+        return False
+    for name in ('upload_version', 'deploy_zero_percent', 'promote'):
+        op = tx['operations'][name]
+        if len(op['attempts']) != 1 or op['result_state'] != 'APPLIED':
+            return False
+        attempt = op['attempts'][0]
+        digest = results[name]
+        if (attempt['evidence']['type'] != 'mutation_result_artifact'
+                or attempt['evidence']['reference'] != digest):
+            return False
+        result = references[digest]
+        payload = result['payload']
+        expected = producer['workflow_run_id'] if name == 'promote' else source
+        if (result['artifact_type'] != 'mutation_result' or result['transaction'] != proof['transaction']
+                or result['producer']['workflow_run_id'] != expected
+                or result['producer']['source_sha'] != producer['source_sha']
+                or payload['operation_id'] != op['operation_id'] or payload['result_state'] != 'APPLIED'
+                or payload['attempt_id'] != attempt['attempt_id']
+                or payload['intent_artifact_sha256'] != attempt['intent_artifact_sha256']):
+            return False
+    return True
+
+
 def a6_closed_state(state: dict, evidence: dict, repository: Path, *, authorized: bool) -> dict:
     """Close only against completed canonical A6 state and independently collected receipts."""
     if not _valid_state(state) or state["state"] != "OPEN" or not authorized:
@@ -200,7 +233,8 @@ def a6_closed_state(state: dict, evidence: dict, repository: Path, *, authorized
             or tx["state_commit_sha"] != persisted["state_commit_sha"]
             or persisted["proof_evidence_sha256"] != proof["artifact_sha256"]
             or proof["proof_state"] != "PASS" or persisted["status"] != "PERSISTED"
-            or str(proof["run_id"]) not in {x["run_id"] for x in tx["execution_attempts"]}
+            or (str(proof["run_id"]) not in {x["run_id"] for x in tx["execution_attempts"]}
+                and not _verified_resume(tx, sealed_proof, sealed_persistence, references))
             or evidence.get("artifact_lineage_verified") is not True):
         raise ValueError("A6 canonical production/proof/persistence lineage mismatch")
     for row in persisted["state_files"]:

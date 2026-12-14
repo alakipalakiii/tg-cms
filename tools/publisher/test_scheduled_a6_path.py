@@ -328,6 +328,31 @@ class A6RecoveryTests(unittest.TestCase):
             "sealed_artifacts":[*self.f.references.values(),persisted], "artifact_lineage_verified":True,
             "live_website":{"deployment_id":static["deployment_id"],"versions":[{"version_id":static["current_version"],"percentage":100}]}}
 
+    def test_resume_requires_original_upload_and_zero_and_resumed_promotion(self):
+        tx = json.loads(self.path.read_bytes())['history'][-1]
+        refs = {a['artifact_sha256']: a for a in copy.deepcopy(self.evidence['sealed_artifacts'])}
+        proof = refs[self.evidence['production_proof']['artifact_sha256']]
+        persisted = refs[self.evidence['persistence']['artifact_sha256']]
+        tx['build_bundle_sha256'] = proof['payload']['build_bundle_sha256']
+        tx['execution_attempts'][0]['run_id'] = '101'
+        for name in ('upload_version', 'deploy_zero_percent', 'promote'):
+            digest = proof['payload']['operation_result_sha256s'][name]
+            result = refs[digest]
+            if name != 'promote':
+                result['producer'] = {**result['producer'], 'workflow_run_id': '101'}
+            op = tx['operations'][name]
+            op['operation_id'] = result['payload']['operation_id']
+            op['attempts'][0].update(attempt_id=result['payload']['attempt_id'],
+                intent_artifact_sha256=result['payload']['intent_artifact_sha256'],
+                evidence={'type':'mutation_result_artifact', 'reference':digest})
+        self.assertTrue(breaker._verified_resume(tx, proof, persisted, refs))
+        for name in ('upload_version', 'deploy_zero_percent', 'promote'):
+            bad = copy.deepcopy(tx)
+            bad['operations'][name]['attempts'][0]['evidence']['reference'] = '0' * 64
+            self.assertFalse(breaker._verified_resume(bad, proof, persisted, refs))
+        tx['execution_attempts'][0]['run_id'] = '999'
+        self.assertFalse(breaker._verified_resume(tx, proof, persisted, refs))
+
     def test_exact_sealed_completed_recovery_closes_without_touching_journal_or_replaying(self):
         before = self.path.read_bytes()
         result = breaker.a6_closed_state(self.state, self.evidence, self.root, authorized=True)
