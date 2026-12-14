@@ -36,23 +36,27 @@
           {
             "attempt_id": "1e224ded-7415-4c24-82f0-9fa44d3fb547",
             "attempt_number": 1,
-            "evidence": null,
+            "evidence": {
+              "reference": "598c3cf8955881f3022dc8bbd5bb4f001f25d303905b15234a28e5ad7f0dc0fe",
+              "sha256": "371d43bc8793eb710bc0b8ea7ad3b1d7f18e6215d634ebc420ef41baa4b36a08",
+              "type": "mutation_result_artifact"
+            },
             "intent_artifact_sha256": "f98db40a9ee0a840bd44e21ef5bf7e383c71c69df84c49007d18ae92a70a72d9",
             "intent_at": "2026-12-14T16:49:12.554087+00:00",
             "intent_state": "RECORDED",
-            "result_at": null,
-            "result_digest": null,
-            "result_state": "NOT_REPORTED"
+            "result_at": "2026-12-14T16:51:21.742518+00:00",
+            "result_digest": "bf5d0627982e54cc80975d5c1c02d20fcd67481d20122e864ebd8d5b62c1270e",
+            "result_state": "APPLIED"
           }
         ],
         "intent_state": "RECORDED",
         "operation_id": "7c522b4e0f83ae62ace07ef2aceb150dd09ac6764f1d05f78b6b10a386f659bf",
-        "result_state": "NOT_REPORTED"
+        "result_state": "APPLIED"
       }
     },
     "proof_evidence_sha256": null,
     "recovery_status": "NONE",
-    "state": "intent_recorded",
+    "state": "operation_reported",
     "state_commit_sha": null,
     "transitions": [
       {
@@ -69,16 +73,21 @@
         "from": "build_ready",
         "timestamp": "2026-12-14T16:49:12.554107+00:00",
         "to": "intent_recorded"
+      },
+      {
+        "from": "intent_recorded",
+        "timestamp": "2026-12-14T16:51:21.742542+00:00",
+        "to": "operation_reported"
       }
     ],
     "trigger_sources": [
       "workflow_dispatch"
     ],
-    "updated_at": "2026-12-14T16:49:12.554109+00:00",
+    "updated_at": "2026-12-14T16:51:21.742546+00:00",
     "worker": "mahoon-art-magazine"
   },
   "contract": "MAHOON_PUBLISHER_TRANSACTION_JOURNAL_V2",
-  "generation": 518,
+  "generation": 519,
   "history": [
     {
       "build_bundle_sha256": null,
