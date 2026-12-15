@@ -4850,6 +4850,14 @@
       "fallback": false
     },
     {
+      "source_identifier": "AgACAgQAAyEFAASOdxB-AAIHamsgT3jZr763zVPFLIlrtSY1HJ2qAAInGGsbPlfQUNNpucz2pjKJAQADAgADeQADPQQ",
+      "immutable_path": "/media/af/af36954dfc02a7f27edebd8871013e06a49d51b3596db702c2244d21254e3bae.jpg",
+      "sha256": "af36954dfc02a7f27edebd8871013e06a49d51b3596db702c2244d21254e3bae",
+      "mime": "image/jpeg",
+      "media_type": "photo",
+      "fallback": false
+    },
+    {
       "source_identifier": "AgACAgQAAyEFAASOdxB-AAM9ak4FJLYBThiHNp5SUyIV7ul9I38AAiCuMRtQw9hRB95q1_b548UBAAMCAAN4AAM8BA",
       "immutable_path": "/media/7f/7f1967d8502c353763e6a3678fb5979419c235c60937ef77cbe889a0d1997564.jpg",
       "sha256": "7f1967d8502c353763e6a3678fb5979419c235c60937ef77cbe889a0d1997564",
