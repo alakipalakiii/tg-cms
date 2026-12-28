@@ -9,6 +9,12 @@
         "run_id": "52346533837",
         "source": "workflow_dispatch",
         "timestamp": "2026-12-28T17:23:09.596203+00:00"
+      },
+      {
+        "attempt_id": "1",
+        "run_id": "52355369955",
+        "source": "workflow_dispatch",
+        "timestamp": "2026-12-28T18:13:09.837703+00:00"
       }
     ],
     "logical_transaction_id": "5bdf95a395660facff2369588f15ebb0c38f0a2ab7bd039ad91680e989f53c42",
@@ -62,11 +68,11 @@
     "trigger_sources": [
       "workflow_dispatch"
     ],
-    "updated_at": "2026-12-28T18:11:13.350763+00:00",
+    "updated_at": "2026-12-28T18:13:09.837703+00:00",
     "worker": "mahoon-art-magazine"
   },
   "contract": "MAHOON_PUBLISHER_TRANSACTION_JOURNAL_V2",
-  "generation": 545,
+  "generation": 546,
   "history": [
     {
       "build_bundle_sha256": null,
