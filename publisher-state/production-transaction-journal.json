@@ -24,18 +24,22 @@
           {
             "attempt_id": "4972d053-2d40-4c7f-9e0a-a25b0467c00d",
             "attempt_number": 1,
-            "evidence": null,
+            "evidence": {
+              "reference": "92700aae6882c50de3b9f567f649002b2dc70ba968c3b52afb7efcec494a65e0",
+              "sha256": "7b10ae1b82efc047431f4c2ba58715f055c822669383b779c26ea03abb2430ad",
+              "type": "mutation_result_artifact"
+            },
             "intent_artifact_sha256": "27514a2cd5664f979c95ef29a37ebeee7e3054ebe57d122a875313f22c3077dc",
             "intent_at": "2026-12-28T18:34:05.652917+00:00",
             "intent_state": "RECORDED",
-            "result_at": null,
-            "result_digest": null,
-            "result_state": "NOT_REPORTED"
+            "result_at": "2026-12-28T18:35:31.513944+00:00",
+            "result_digest": "dcfa89edb43675d554cac35412c6dbb60c8976c1ec37ef6ef125072f09a9725b",
+            "result_state": "APPLIED"
           }
         ],
         "intent_state": "RECORDED",
         "operation_id": "cca990b40d90ff89037e8c4f70c5296538e4821c94b4f4e98945db8d6057967d",
-        "result_state": "NOT_REPORTED"
+        "result_state": "APPLIED"
       },
       "promote": {
         "attempts": [],
@@ -74,7 +78,7 @@
     },
     "proof_evidence_sha256": null,
     "recovery_status": "NONE",
-    "state": "intent_recorded",
+    "state": "operation_reported",
     "state_commit_sha": null,
     "transitions": [
       {
@@ -111,16 +115,21 @@
         "from": "operation_reported",
         "timestamp": "2026-12-28T18:34:05.652941+00:00",
         "to": "intent_recorded"
+      },
+      {
+        "from": "intent_recorded",
+        "timestamp": "2026-12-28T18:35:31.513966+00:00",
+        "to": "operation_reported"
       }
     ],
     "trigger_sources": [
       "workflow_dispatch"
     ],
-    "updated_at": "2026-12-28T18:34:05.652945+00:00",
+    "updated_at": "2026-12-28T18:35:31.513970+00:00",
     "worker": "mahoon-art-magazine"
   },
   "contract": "MAHOON_PUBLISHER_TRANSACTION_JOURNAL_V2",
-  "generation": 550,
+  "generation": 551,
   "history": [
     {
       "build_bundle_sha256": null,
