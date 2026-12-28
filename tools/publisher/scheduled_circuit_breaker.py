@@ -33,6 +33,13 @@ A6_RECOVERY_KIND = "A6_VERIFIED_PRODUCTION_RECOVERY_V1"
 A6_AUDIT_KEYS = {"recovery_kind", "incident_run", "fix_sha", "safety_test_run_id",
                  "check_only_run_id", "production_run_id", "transaction_id",
                  "candidate_version", "production_proof_sha256", "recovery_evidence_sha256"}
+SUPERSEDED_ZERO_RECOVERY_KIND = "SUPERSEDED_ZERO_PERCENT_RECOVERY_V1"
+SUPERSEDED_ZERO_AUDIT_KEYS = {
+    "recovery_kind", "incident_run", "fix_sha", "transaction_id", "retired_revision",
+    "journal_generation", "journal_sha256", "zero_percent_deployment_id",
+    "baseline_version_id", "candidate_version_id", "retirement_receipt_sha256",
+    "live_evidence_sha256",
+}
 RELEVANT_JOBS = (
     "build-and-zero-percent",
     "remote-proof",
@@ -50,6 +57,7 @@ def _valid_state(value: object) -> bool:
             REQUIRED_KEYS | PRETRANSACTION_AUDIT_KEYS,
             REQUIRED_KEYS | AUTO_TICK_PROMOTION_WIRING_AUDIT_KEYS,
             REQUIRED_KEYS | A6_AUDIT_KEYS,
+            REQUIRED_KEYS | SUPERSEDED_ZERO_AUDIT_KEYS,
         )
         and value.get("contract") == CONTRACT
         and value.get("state") in VALID_STATES
@@ -271,6 +279,179 @@ def a6_closed_state(state: dict, evidence: dict, repository: Path, *, authorized
             "recovery_evidence_sha256": hashlib.sha256(json.dumps(evidence, sort_keys=True, separators=(",", ":")).encode()).hexdigest()}
 
 
+def superseded_zero_percent_closed_state(
+    state: dict,
+    journal: Mapping[str, object],
+    published: Mapping[str, object],
+    receipt: Mapping[str, object],
+    live_evidence: Mapping[str, object],
+    *,
+    transaction_id: str,
+    expected_revision: int,
+    incident_run: str,
+    failed_job: str,
+    fix_sha: str,
+    authorized: bool,
+    updated_at: str | None = None,
+) -> dict:
+    """Close OPEN only for the exact retired zero-percent candidate and fresh baseline readback."""
+    if not _valid_state(state) or state.get("state") != "OPEN" or not authorized:
+        raise ValueError("superseded zero-percent recovery requires authorized OPEN state")
+    if (not isinstance(incident_run, str) or not incident_run.strip()
+            or state.get("failed_run_id") != incident_run
+            or not isinstance(failed_job, str) or not failed_job.strip()
+            or state.get("failed_job") != failed_job):
+        raise ValueError("superseded zero-percent recovery incident mismatch")
+    if not isinstance(fix_sha, str) or not re.fullmatch(r"[0-9a-f]{40}", fix_sha):
+        raise ValueError("superseded zero-percent corrective source is invalid")
+    if not isinstance(transaction_id, str) or not re.fullmatch(r"[0-9a-f]{64}", transaction_id):
+        raise ValueError("superseded zero-percent transaction identity is invalid")
+    if type(expected_revision) is not int or expected_revision < 1:
+        raise ValueError("superseded zero-percent revision is invalid")
+
+    receipt_keys = {
+        "status", "generation", "journal_sha256", "remote_head",
+        "retired_transaction_id", "retired_revision", "observed_public_revision",
+        "observed_changed_at", "build_bundle_sha256", "zero_percent_deployment_id",
+        "baseline_version_id", "candidate_version_id",
+    }
+    if not isinstance(receipt, Mapping) or set(receipt) != receipt_keys:
+        raise ValueError("superseded zero-percent retirement receipt is malformed")
+    if (receipt["status"] != "RETIRED_BLOCKED"
+            or receipt["retired_transaction_id"] != transaction_id
+            or receipt["retired_revision"] != expected_revision
+            or type(receipt["generation"]) is not int or receipt["generation"] < 1
+            or not isinstance(receipt["journal_sha256"], str)
+            or not re.fullmatch(r"[0-9a-f]{64}", receipt["journal_sha256"])
+            or not isinstance(receipt["remote_head"], str)
+            or not re.fullmatch(r"[0-9a-f]{40}", receipt["remote_head"])
+            or type(receipt["observed_public_revision"]) is not int
+            or receipt["observed_public_revision"] <= expected_revision
+            or not isinstance(receipt["observed_changed_at"], str)
+            or not receipt["observed_changed_at"].strip()
+            or not isinstance(receipt["build_bundle_sha256"], str)
+            or not re.fullmatch(r"[0-9a-f]{64}", receipt["build_bundle_sha256"])):
+        raise ValueError("superseded zero-percent retirement receipt mismatch")
+    for label in ("zero_percent_deployment_id", "baseline_version_id", "candidate_version_id"):
+        if (not isinstance(receipt[label], str) or not receipt[label].strip()
+                or receipt[label] != receipt[label].strip()):
+            raise ValueError("superseded zero-percent retirement receipt identity is invalid")
+    if receipt["baseline_version_id"] == receipt["candidate_version_id"]:
+        raise ValueError("superseded zero-percent retirement baseline/candidate collide")
+
+    try:
+        from .transaction_journal import canonical_result_digest, journal_digest, validate_journal
+    except ImportError:
+        from transaction_journal import canonical_result_digest, journal_digest, validate_journal
+    if not isinstance(journal, Mapping):
+        raise ValueError("superseded zero-percent journal is malformed")
+    validate_journal(dict(journal), "mahoon-art-magazine")
+    if (journal["active"] is not None or journal["pending"] is not None
+            or journal["generation"] != receipt["generation"]
+            or journal_digest(dict(journal)) != receipt["journal_sha256"]
+            or not journal["history"]):
+        raise ValueError("superseded zero-percent journal is not idle at the retirement receipt")
+    tx = journal["history"][-1]
+    if (not isinstance(tx, Mapping)
+            or tx["logical_transaction_id"] != transaction_id
+            or tx["content_revision"] != expected_revision
+            or tx["worker"] != "mahoon-art-magazine"
+            or tx["state"] != "blocked"
+            or tx["build_bundle_sha256"] != receipt["build_bundle_sha256"]
+            or tx["proof_evidence_sha256"] is not None
+            or tx["state_commit_sha"] is not None
+            or tx["recovery_status"] != "NONE"):
+        raise ValueError("superseded zero-percent journal history does not match the retired candidate")
+    for name in ("upload_version", "deploy_zero_percent"):
+        operation = tx["operations"].get(name, {})
+        attempts = operation.get("attempts")
+        if (operation.get("intent_state") != "RECORDED"
+                or operation.get("result_state") != "APPLIED"
+                or not isinstance(attempts, list) or len(attempts) != 1):
+            raise ValueError("superseded zero-percent applied mutation evidence is incomplete")
+        attempt = attempts[0]
+        evidence = attempt.get("evidence")
+        if (attempt.get("attempt_number") != 1
+                or attempt.get("intent_state") != "RECORDED"
+                or attempt.get("intent_artifact_sha256") is None
+                or not isinstance(attempt.get("intent_artifact_sha256"), str)
+                or not re.fullmatch(r"[0-9a-f]{64}", attempt["intent_artifact_sha256"])
+                or attempt.get("result_state") != "APPLIED"
+                or not isinstance(evidence, Mapping)
+                or evidence.get("type") != "mutation_result_artifact"
+                or not isinstance(evidence.get("reference"), str)
+                or not re.fullmatch(r"[0-9a-f]{64}", evidence["reference"])
+                or not isinstance(evidence.get("sha256"), str)
+                or not re.fullmatch(r"[0-9a-f]{64}", evidence["sha256"])
+                or attempt.get("result_digest") != canonical_result_digest("APPLIED", dict(evidence))):
+            raise ValueError("superseded zero-percent mutation receipt lineage mismatch")
+    for name in ("promote", "rollback"):
+        operation = tx["operations"].get(name, {})
+        if (operation.get("intent_state") != "NOT_STARTED"
+                or operation.get("result_state") != "NOT_REPORTED"
+                or operation.get("attempts") != []):
+            raise ValueError("superseded zero-percent candidate has downstream mutation progress")
+
+    if (not isinstance(published, Mapping)
+            or published.get("current_version_type") != "STATIC"
+            or published.get("current_version") != receipt["baseline_version_id"]):
+        raise ValueError("published baseline does not match the stored production version")
+
+    live_keys = {"worker", "public_revision", "changed_at", "live_deployment"}
+    if not isinstance(live_evidence, Mapping) or set(live_evidence) != live_keys:
+        raise ValueError("superseded zero-percent live evidence is malformed")
+    if (live_evidence["worker"] != "mahoon-art-magazine"
+            or live_evidence["public_revision"] != receipt["observed_public_revision"]
+            or live_evidence["changed_at"] != receipt["observed_changed_at"]):
+        raise ValueError("superseded zero-percent live evidence differs from retirement receipt")
+    deployment = live_evidence["live_deployment"]
+    if not isinstance(deployment, Mapping) or deployment.get("id") != receipt["zero_percent_deployment_id"]:
+        raise ValueError("live deployment does not match the retired zero-percent candidate")
+    versions = deployment.get("versions")
+    if not isinstance(versions, list) or not versions:
+        raise ValueError("live deployment allocation is malformed")
+    observed: dict[str, int] = {}
+    for item in versions:
+        if not isinstance(item, Mapping):
+            raise ValueError("live deployment allocation is malformed")
+        version_id, percentage = item.get("version_id"), item.get("percentage")
+        if (not isinstance(version_id, str) or not version_id
+                or version_id != version_id.strip() or version_id in observed
+                or type(percentage) is not int or not 0 <= percentage <= 100):
+            raise ValueError("live deployment allocation is malformed")
+        observed[version_id] = percentage
+    if observed != {receipt["baseline_version_id"]: 100, receipt["candidate_version_id"]: 0}:
+        raise ValueError("live deployment is not the exact unchanged 100/0 baseline/candidate split")
+
+    def _sha(value: Mapping[str, object]) -> str:
+        return hashlib.sha256(
+            json.dumps(dict(value), sort_keys=True, separators=(",", ":")).encode("utf-8")
+        ).hexdigest()
+
+    return {
+        "contract": CONTRACT,
+        "state": "CLOSED",
+        "reason": (f"{SUPERSEDED_ZERO_RECOVERY_KIND}: incident {incident_run} zero-percent "
+                   "candidate retired; fresh baseline allocation and newer public revision verified"),
+        "failed_run_id": None,
+        "failed_job": None,
+        "head_sha": fix_sha,
+        "updated_at": updated_at or datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        "recovery_kind": SUPERSEDED_ZERO_RECOVERY_KIND,
+        "incident_run": incident_run,
+        "fix_sha": fix_sha,
+        "transaction_id": transaction_id,
+        "retired_revision": expected_revision,
+        "journal_generation": receipt["generation"],
+        "journal_sha256": receipt["journal_sha256"],
+        "zero_percent_deployment_id": receipt["zero_percent_deployment_id"],
+        "baseline_version_id": receipt["baseline_version_id"],
+        "candidate_version_id": receipt["candidate_version_id"],
+        "retirement_receipt_sha256": _sha(receipt),
+        "live_evidence_sha256": _sha(live_evidence),
+    }
+
+
 def failed_job(job_results: Mapping[str, str]) -> str | None:
     for job in RELEVANT_JOBS:
         if job_results.get(job) in {"failure", "cancelled"}:
@@ -414,6 +595,18 @@ def main(argv: list[str] | None = None) -> int:
     recovery_parser.add_argument("--check-only-run-id", required=True)
     recovery_parser.add_argument("--live-state-parity", choices=("PASS", "FAIL"), required=True)
     recovery_parser.add_argument("--authorized", action="store_true")
+    superseded_parser = sub.add_parser("recover-superseded-zero-percent")
+    superseded_parser.add_argument("--path", type=Path, required=True)
+    superseded_parser.add_argument("--journal", type=Path, required=True)
+    superseded_parser.add_argument("--published-state", type=Path, required=True)
+    superseded_parser.add_argument("--receipt", type=Path, required=True)
+    superseded_parser.add_argument("--live-evidence", type=Path, required=True)
+    superseded_parser.add_argument("--transaction-id", required=True)
+    superseded_parser.add_argument("--expected-revision", type=int, required=True)
+    superseded_parser.add_argument("--incident-run", required=True)
+    superseded_parser.add_argument("--failed-job", required=True)
+    superseded_parser.add_argument("--fix-sha", required=True)
+    superseded_parser.add_argument("--authorized", action="store_true")
     args = parser.parse_args(argv)
     if args.command == "preflight":
         result = preflight(args.path, args.journal)
@@ -443,6 +636,20 @@ def main(argv: list[str] | None = None) -> int:
             production_run_id=args.production_run_id,
             head_sha=args.head_sha,
             reason=args.reason,
+        )
+    elif args.command == "recover-superseded-zero-percent":
+        result = superseded_zero_percent_closed_state(
+            state,
+            json.loads(args.journal.read_text(encoding="utf-8")),
+            json.loads(args.published_state.read_text(encoding="utf-8")),
+            json.loads(args.receipt.read_text(encoding="utf-8")),
+            json.loads(args.live_evidence.read_text(encoding="utf-8")),
+            transaction_id=args.transaction_id,
+            expected_revision=args.expected_revision,
+            incident_run=args.incident_run,
+            failed_job=args.failed_job,
+            fix_sha=args.fix_sha,
+            authorized=args.authorized,
         )
     elif args.command == "recover-pretransaction":
         result = pretransaction_closed_state(

@@ -28,6 +28,7 @@ from publisher.repository_persistence import GitJournalWriter, GitRepositoryWrit
 from publisher.transaction_journal import TransactionJournal, journal_digest
 from publisher.content_revision import DEFAULT_ENDPOINT as REVISION_ENDPOINT
 from publisher.content_revision import fetch_public_content_revision
+from publisher.cloudflare_wrangler import active_deployment as read_live_deployment
 
 
 DEFAULT_WORKER = "mahoon-art-magazine"
@@ -1006,6 +1007,31 @@ def _parser() -> argparse.ArgumentParser:
     rebuild.add_argument("--remote", default="origin")
     rebuild.add_argument("--branch", default="main")
 
+    read_zero_evidence = commands.add_parser("read-superseded-zero-evidence")
+    read_zero_evidence.add_argument("--worker", default=DEFAULT_WORKER)
+
+    retire_zero_percent = commands.add_parser("retire-superseded-zero-percent")
+    retire_zero_percent.add_argument("--repository", required=True)
+    retire_zero_percent.add_argument("--transaction-id", required=True)
+    retire_zero_percent.add_argument("--expected-revision", type=int, required=True)
+    retire_zero_percent.add_argument("--expected-generation", type=int, required=True)
+    retire_zero_percent.add_argument("--journal-sha256", required=True)
+    retire_zero_percent.add_argument("--build-bundle-sha256", required=True)
+    retire_zero_percent.add_argument("--upload-attempt-id", required=True)
+    retire_zero_percent.add_argument("--upload-operation-id", required=True)
+    retire_zero_percent.add_argument("--upload-intent-sha256", required=True)
+    retire_zero_percent.add_argument("--upload-result-sha256", required=True)
+    retire_zero_percent.add_argument("--zero-attempt-id", required=True)
+    retire_zero_percent.add_argument("--zero-operation-id", required=True)
+    retire_zero_percent.add_argument("--zero-intent-sha256", required=True)
+    retire_zero_percent.add_argument("--zero-result-sha256", required=True)
+    retire_zero_percent.add_argument("--zero-deployment-id", required=True)
+    retire_zero_percent.add_argument("--baseline-version-id", required=True)
+    retire_zero_percent.add_argument("--candidate-version-id", required=True)
+    retire_zero_percent.add_argument("--live-evidence", required=True)
+    retire_zero_percent.add_argument("--remote", default="origin")
+    retire_zero_percent.add_argument("--branch", default="main")
+
     retire_superseded = commands.add_parser("retire-stale-admitted-superseded",
                                             help="Close a pristine admitted active transaction and promote the queued newer pending revision in one CAS-guarded commit")
     retire_superseded.add_argument("--repository", required=True)
@@ -1567,6 +1593,42 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "bootstrap-journal":
             output = _writer(args.repository, args.worker, args.remote, args.branch).bootstrap()
+        elif args.command == "read-superseded-zero-evidence":
+            public_revision, changed_at, _metadata = fetch_public_content_revision()
+            deployment = read_live_deployment(args.worker)
+            if not isinstance(deployment, dict):
+                raise ValueError("live deployment readback is malformed")
+            output = {"worker": args.worker, "public_revision": public_revision,
+                      "changed_at": changed_at, "live_deployment": deployment}
+        elif args.command == "retire-superseded-zero-percent":
+            evidence = _json(args.live_evidence)
+            if set(evidence) != {"worker", "public_revision", "changed_at", "live_deployment"}:
+                raise ValueError("live evidence is malformed")
+            if (evidence["worker"] != DEFAULT_WORKER
+                    or type(evidence["public_revision"]) is not int
+                    or not isinstance(evidence["changed_at"], str) or not evidence["changed_at"].strip()
+                    or not isinstance(evidence["live_deployment"], dict)):
+                raise ValueError("live evidence is malformed")
+            writer = _writer(args.repository, DEFAULT_WORKER, args.remote, args.branch)
+            output = writer.retire_superseded_zero_percent_v2(
+                args.transaction_id, args.expected_revision,
+                expected_generation=args.expected_generation, expected_digest=args.journal_sha256,
+                expected_build_bundle_sha256=args.build_bundle_sha256,
+                expected_upload_attempt_id=args.upload_attempt_id,
+                expected_upload_operation_id=args.upload_operation_id,
+                expected_upload_intent_sha256=args.upload_intent_sha256,
+                expected_upload_result_sha256=args.upload_result_sha256,
+                expected_zero_attempt_id=args.zero_attempt_id,
+                expected_zero_operation_id=args.zero_operation_id,
+                expected_zero_intent_sha256=args.zero_intent_sha256,
+                expected_zero_result_sha256=args.zero_result_sha256,
+                expected_zero_deployment_id=args.zero_deployment_id,
+                expected_baseline_version_id=args.baseline_version_id,
+                expected_candidate_version_id=args.candidate_version_id,
+                live_revision=evidence["public_revision"],
+                live_deployment=evidence["live_deployment"],
+            )
+            output["observed_changed_at"] = evidence["changed_at"]
         elif args.command == "retire-stale-admitted":
             writer = _writer(args.repository, DEFAULT_WORKER, args.remote, args.branch)
             public_revision, changed_at, _metadata = fetch_public_content_revision()

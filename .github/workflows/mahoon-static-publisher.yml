@@ -8,7 +8,7 @@ on:
         required: true
         default: CHECK_ONLY
         type: choice
-        options: [CHECK_ONLY, AUTO_TICK, PUBLISH, BUILD_AND_ZERO_PERCENT, REMOTE_PROOF, PROMOTE_AND_VALIDATE, CONTENT_DIAGNOSTIC, SAFETY_TESTS_ONLY, BROWSER_DIAGNOSTIC, RESUME_ADMITTED, POST_PROMOTION_FINALIZE, RETIRE_STALE_ADMITTED]
+        options: [CHECK_ONLY, AUTO_TICK, PUBLISH, BUILD_AND_ZERO_PERCENT, REMOTE_PROOF, PROMOTE_AND_VALIDATE, CONTENT_DIAGNOSTIC, SAFETY_TESTS_ONLY, BROWSER_DIAGNOSTIC, RESUME_ADMITTED, POST_PROMOTION_FINALIZE, RETIRE_STALE_ADMITTED, RECOVER_SUPERSEDED_ZERO_PERCENT]
       expected_fingerprint:
         description: "Optional reviewed pending-candidate fingerprint for a no-change proof"
         required: false
@@ -92,6 +92,94 @@ jobs:
             --expected-revision 109 --remote origin --branch main | tee retirement-evidence.json
       - uses: actions/upload-artifact@v4
         with: { name: 'a6-retirement-${{ github.run_id }}', path: retirement-evidence.json, if-no-files-found: error }
+
+  superseded-zero-percent-readback:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'RECOVER_SUPERSEDED_ZERO_PERCENT' && inputs.ready == 'YES' && inputs.transaction_id == 'b50584b14fd6d161ffdfbcff62863902b6c9083ff9b1f92127a15b11edad6507' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { contents: read }
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_READ_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      MAHOON_WRANGLER: npx wrangler@4.83.0
+      MAHOON_PUBLIC_CONTENT_REVISION_API: https://mahoon-content-revision.morentoofficial.workers.dev/public/content-revision-v1
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Read fresh public revision and active deployment evidence
+        run: python tools/publisher/workflow_stage_cli.py read-superseded-zero-evidence | tee superseded-zero-live-evidence.json
+      - uses: actions/upload-artifact@v4
+        with: { name: 'a6-superseded-zero-evidence-${{ github.run_id }}', path: superseded-zero-live-evidence.json, if-no-files-found: error }
+
+  recover-superseded-zero-percent:
+    needs: [superseded-zero-percent-readback]
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'RECOVER_SUPERSEDED_ZERO_PERCENT' && inputs.ready == 'YES' && inputs.transaction_id == 'b50584b14fd6d161ffdfbcff62863902b6c9083ff9b1f92127a15b11edad6507' && needs.superseded-zero-percent-readback.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main, fetch-depth: 0 }
+      - uses: actions/download-artifact@v4
+        with: { name: 'a6-superseded-zero-evidence-${{ github.run_id }}', path: handoff }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Retire exact superseded zero-percent candidate
+        run: |
+          python tools/publisher/workflow_stage_cli.py retire-superseded-zero-percent \
+            --repository . \
+            --transaction-id 'b50584b14fd6d161ffdfbcff62863902b6c9083ff9b1f92127a15b11edad6507' \
+            --expected-revision 656 \
+            --expected-generation 541 \
+            --journal-sha256 'd3f522a7d59d88a5549526b1e57e58c7226126a1c2faddfba2e757fe7ef18750' \
+            --build-bundle-sha256 '9139dcd2b79d7b8b843b7978f6e9084800489fe45c91dd0339d7c9ba670cf604' \
+            --upload-attempt-id '81bd06ff-7779-448c-a8f6-eb3c9720d602' \
+            --upload-operation-id 'd5684ef2359d1a0c3187ec88ac46cff49327e4abcc70efc0abd68d3f3db34ae1' \
+            --upload-intent-sha256 'c3f83cece7b939bb7aacb57ec0381ab9cd1dc0aed291274d9e1073debef435a9' \
+            --upload-result-sha256 'a71c6e57773e616993db225e9a833ebae4d1ecb1094465a3254c3828d7ef8b64' \
+            --zero-attempt-id '17f31994-69c7-4622-840b-7120fadbf157' \
+            --zero-operation-id 'ada1f2fa99268416074cb6b0ba7ab25377f48385a2e22e044e9fd783d6cfcf19' \
+            --zero-intent-sha256 '1345c3f8ad3919dcf2453bea8c2ac23437a5863470ad85f5e63007b90fb94539' \
+            --zero-result-sha256 'd583a96171f1878799aa15abe85a12c6be0b82b8acbb61f1578cca673257c420' \
+            --zero-deployment-id '0247b280-85f4-4863-880f-d71f637a5abd' \
+            --baseline-version-id 'ffa7bc87-7d56-4b44-8126-5af038fdf398' \
+            --candidate-version-id '3a1b77bd-8615-4e33-9d38-e86f4529fefd' \
+            --live-evidence handoff/superseded-zero-live-evidence.json \
+            --remote origin --branch main | tee retirement-receipt.json
+          test -s retirement-receipt.json
+      - name: Close breaker against exact retirement and fresh evidence
+        run: |
+          python tools/publisher/scheduled_circuit_breaker.py recover-superseded-zero-percent \
+            --path publisher-state/scheduled-publish-circuit-breaker.json \
+            --journal publisher-state/production-transaction-journal.json \
+            --published-state publisher-state/published-static-state.json \
+            --receipt retirement-receipt.json \
+            --live-evidence handoff/superseded-zero-live-evidence.json \
+            --transaction-id 'b50584b14fd6d161ffdfbcff62863902b6c9083ff9b1f92127a15b11edad6507' \
+            --expected-revision 656 \
+            --incident-run '49840341813' \
+            --failed-job 'pre-promotion-proof' \
+            --fix-sha "$GITHUB_SHA" \
+            --authorized | tee breaker-recovery.json
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add publisher-state/scheduled-publish-circuit-breaker.json
+          if ! git diff --cached --quiet; then
+            git commit -m 'chore: close superseded zero-percent publisher breaker'
+            git push origin HEAD:main
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: 'a6-superseded-zero-recovery-${{ github.run_id }}'
+          path: |
+            retirement-receipt.json
+            breaker-recovery.json
+          if-no-files-found: warn
 
   content-diagnostic:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'CONTENT_DIAGNOSTIC' }}
@@ -580,7 +668,7 @@ jobs:
   # A6 source-pinned, artifact-carried transaction stages.
   journal-bootstrap:
     needs: [scheduled-policy-preflight]
-    if: ${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && !(github.event_name == 'workflow_dispatch' && (inputs.mode == 'RESUME_ADMITTED' || inputs.mode == 'POST_PROMOTION_FINALIZE' || inputs.mode == 'RETIRE_STALE_ADMITTED' || inputs.mode == 'BROWSER_DIAGNOSTIC')) }}
+    if: ${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && !(github.event_name == 'workflow_dispatch' && (inputs.mode == 'RESUME_ADMITTED' || inputs.mode == 'POST_PROMOTION_FINALIZE' || inputs.mode == 'RETIRE_STALE_ADMITTED' || inputs.mode == 'RECOVER_SUPERSEDED_ZERO_PERCENT' || inputs.mode == 'BROWSER_DIAGNOSTIC')) }}
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:

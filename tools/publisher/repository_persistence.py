@@ -606,6 +606,146 @@ class GitJournalWriter:
                 "journal_sha256": installed_digest, "remote_head": installed_head,
                 "retired_transaction_id": transaction_id, "retired_revision": revision}
 
+    def retire_superseded_zero_percent_v2(self, transaction_id: str, revision: int, *,
+                                          expected_generation: int, expected_digest: str,
+                                          expected_build_bundle_sha256: str,
+                                          expected_upload_attempt_id: str,
+                                          expected_upload_operation_id: str,
+                                          expected_upload_intent_sha256: str,
+                                          expected_upload_result_sha256: str,
+                                          expected_zero_attempt_id: str,
+                                          expected_zero_operation_id: str,
+                                          expected_zero_intent_sha256: str,
+                                          expected_zero_result_sha256: str,
+                                          expected_zero_deployment_id: str,
+                                          expected_baseline_version_id: str,
+                                          expected_candidate_version_id: str,
+                                          live_revision: int,
+                                          live_deployment: Mapping[str, object]) -> dict:
+        """Retire only a proven zero-percent candidate superseded by newer public content.
+
+        Requires exact CAS identity, APPLIED upload+zero-percent receipts, no promotion
+        or rollback intent, a newer public revision, and live 100/0 deployment readback.
+        """
+        digests = (transaction_id, expected_digest, expected_build_bundle_sha256,
+                   expected_upload_intent_sha256, expected_upload_result_sha256,
+                   expected_zero_intent_sha256, expected_zero_result_sha256)
+        identities = (expected_upload_operation_id, expected_zero_operation_id,
+                      expected_zero_deployment_id, expected_baseline_version_id,
+                      expected_candidate_version_id)
+        if (any(not _sha256(value) for value in digests)
+                or any(not isinstance(value, str) or not value.strip() or value != value.strip()
+                       for value in identities)
+                or expected_baseline_version_id == expected_candidate_version_id
+                or not isinstance(expected_upload_attempt_id, str) or not expected_upload_attempt_id
+                or not isinstance(expected_zero_attempt_id, str) or not expected_zero_attempt_id
+                or type(revision) is not int or revision < 1
+                or type(live_revision) is not int or revision >= live_revision):
+            raise RepositoryPersistenceError("zero-percent retirement identity or newer revision is invalid")
+        state, generation, digest = self._confirm_current()
+        if (type(expected_generation) is not int or expected_generation != generation
+                or expected_digest != digest):
+            raise RepositoryPersistenceError("expected journal snapshot does not match remote")
+        approved_head = _branch_head(self.root, self.branch)
+        active = state["active"]
+        if (active is None
+                or active["logical_transaction_id"] != transaction_id
+                or active["worker"] != self.worker
+                or active["content_revision"] != revision
+                or state["pending"] is not None
+                or active["state"] != "operation_reported"
+                or active["recovery_status"] != "NONE"
+                or active["build_bundle_sha256"] != expected_build_bundle_sha256
+                or active["proof_evidence_sha256"] is not None
+                or active["state_commit_sha"] is not None
+                or set(active["operations"]) != set(OPERATIONS)):
+            raise RepositoryPersistenceError("active transaction is not the exact superseded zero-percent candidate")
+        upload = active["operations"]["upload_version"]
+        zero = active["operations"]["deploy_zero_percent"]
+        promote = active["operations"]["promote"]
+        rollback = active["operations"]["rollback"]
+        for operation, operation_id, attempt_id, intent_sha, result_sha in (
+            (upload, expected_upload_operation_id, expected_upload_attempt_id,
+             expected_upload_intent_sha256, expected_upload_result_sha256),
+            (zero, expected_zero_operation_id, expected_zero_attempt_id,
+             expected_zero_intent_sha256, expected_zero_result_sha256),
+        ):
+            attempts = operation.get("attempts")
+            if (operation.get("operation_id") != operation_id
+                    or operation.get("intent_state") != "RECORDED"
+                    or operation.get("result_state") != "APPLIED"
+                    or not isinstance(attempts, list) or len(attempts) != 1):
+                raise RepositoryPersistenceError("zero-percent candidate mutation lineage is not exact")
+            attempt = attempts[0]
+            evidence = attempt.get("evidence")
+            if (attempt.get("attempt_number") != 1
+                    or attempt.get("attempt_id") != attempt_id
+                    or attempt.get("intent_state") != "RECORDED"
+                    or attempt.get("intent_artifact_sha256") != intent_sha
+                    or attempt.get("result_state") != "APPLIED"
+                    or not isinstance(evidence, dict)
+                    or evidence.get("type") != "mutation_result_artifact"
+                    or evidence.get("reference") != result_sha
+                    or not _sha256(evidence.get("sha256"))
+                    or attempt.get("result_digest") != canonical_result_digest("APPLIED", evidence)):
+                raise RepositoryPersistenceError("zero-percent candidate mutation receipt is not exact")
+        if (promote.get("intent_state") != "NOT_STARTED"
+                or promote.get("result_state") != "NOT_REPORTED" or promote.get("attempts") != []
+                or rollback.get("intent_state") != "NOT_STARTED"
+                or rollback.get("result_state") != "NOT_REPORTED" or rollback.get("attempts") != []):
+            raise RepositoryPersistenceError("zero-percent candidate has downstream promotion or rollback progress")
+        if not isinstance(live_deployment, Mapping):
+            raise RepositoryPersistenceError("live deployment readback is malformed")
+        if (live_deployment.get("id") != expected_zero_deployment_id
+                or not isinstance(live_deployment.get("id"), str)
+                or not live_deployment["id"].strip()):
+            raise RepositoryPersistenceError("live deployment identity does not match the zero-percent candidate")
+        versions = live_deployment.get("versions")
+        if not isinstance(versions, list) or not versions:
+            raise RepositoryPersistenceError("live deployment versions are malformed")
+        observed: dict[str, int] = {}
+        for item in versions:
+            if not isinstance(item, Mapping):
+                raise RepositoryPersistenceError("live deployment version entry is malformed")
+            version_id, percentage = item.get("version_id"), item.get("percentage")
+            if (not isinstance(version_id, str) or not version_id
+                    or version_id != version_id.strip() or version_id in observed
+                    or type(percentage) is not int or not 0 <= percentage <= 100):
+                raise RepositoryPersistenceError("live deployment allocation is malformed")
+            observed[version_id] = percentage
+        if observed != {expected_baseline_version_id: 100, expected_candidate_version_id: 0}:
+            raise RepositoryPersistenceError("live deployment is not the exact unchanged zero-percent candidate")
+
+        journal = self._journal()
+        journal.mark_terminal(transaction_id, "blocked")
+        expected, next_generation, next_digest = journal.snapshot()
+        try:
+            commit = self._commit_journal()
+        except RepositoryPersistenceError:
+            # A lost push response may be reconciled only by exact remote state and one-file commit readback.
+            remote, remote_generation, remote_digest, remote_head, remote_raw = self._remote_journal_snapshot()
+            parent = _git(self.root, "rev-list", "--parents", "-n", "1", remote_head).stdout.split()
+            if (remote != expected or remote_generation != next_generation == generation + 1
+                    or remote_digest != next_digest or remote_raw != (self.root / JOURNAL_PATH).read_bytes()
+                    or len(parent) != 2 or parent[1] != approved_head
+                    or _commit_paths(self.root, remote_head) != {JOURNAL_PATH}):
+                raise RepositoryPersistenceError("retirement push was not confirmed by exact remote readback")
+            commit = remote_head
+        installed, installed_generation, installed_digest, installed_head, raw = self._remote_journal_snapshot()
+        if (installed != expected or installed_generation != next_generation
+                or installed_digest != next_digest
+                or installed_head != commit or raw != (self.root / JOURNAL_PATH).read_bytes()
+                or _commit_paths(self.root, commit) != {JOURNAL_PATH}):
+            raise RepositoryPersistenceError("retirement remote readback is not exact")
+        return {"status": "RETIRED_BLOCKED", "generation": installed_generation,
+                "journal_sha256": installed_digest, "remote_head": installed_head,
+                "retired_transaction_id": transaction_id, "retired_revision": revision,
+                "observed_public_revision": live_revision,
+                "build_bundle_sha256": expected_build_bundle_sha256,
+                "zero_percent_deployment_id": expected_zero_deployment_id,
+                "baseline_version_id": expected_baseline_version_id,
+                "candidate_version_id": expected_candidate_version_id}
+
     def retire_stale_admitted_superseded_v2(self, transaction_id: str, revision: int, *,
                                              expected_generation: int, expected_digest: str) -> dict:
         """Retire a pristine admitted transaction when a newer pending revision is already queued.
