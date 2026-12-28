@@ -4722,7 +4722,7 @@
     "/tag/Osho",
     "/tag/Stephen_William_Hawking"
   ],
-  "baseline_route_count": 4675,
+  "baseline_route_count": 4719,
   "snapshot_derived_route_count": 4650,
   "snapshot_post_route_count": 4074,
   "canonical_post_aliases": {
@@ -10858,21 +10858,9 @@
     "/post/۷-تکنیک-ژاپنی-برای-مقابله-با-تنبلی-1783486077683"
   ],
   "new_snapshot_routes_missing_from_candidate": [],
-  "new_snapshot_tag_routes": [
-    "/tag/%D8%A7%D9%85%DB%8C%D8%B1%D8%B9%D9%84%DB%8C_%D9%82",
-    "/tag/%D8%B1%D9%88%D9%84%D9%81_%D8%AF%D9%88%D8%A8%D9%84%DB%8C",
-    "/tag/%D8%B2%D9%88%D8%B1%D8%A8%D8%A7%DB%8C_%DB%8C%D9%88%D9%86%D8%A7%D9%86%DB%8C",
-    "/tag/%D8%B4%D8%A7%D8%AF%D9%85%D8%A7%D9%86%DB%8C_%D9%87%D8%A7%DB%8C_%DA%A9%D9%88%DA%86%DA%A9",
-    "/tag/%D8%B5%D8%AF%DB%8C%D9%82_%D9%82%D8%B7%D8%A8%DB%8C",
-    "/tag/%D9%85%D8%A7%D8%B1%DB%8C%D9%88_%D8%A8%D8%A7%D8%B1%DA%AF%D8%A7%D8%B3_%DB%8C%D9%88%D8%B3%D8%A7",
-    "/tag/%D9%85%D8%B1%D8%AF%DB%8C_%DA%A9%D9%87_%D8%AD%D8%B1%D9%81_%D9%85%DB%8C_%D8%B2%D9%86%D8%AF",
-    "/tag/%D9%86%DB%8C%DA%A9%D9%88%D8%B3_%DA%A9%D8%A7%D8%B2%D8%A7%D9%86%D8%AA%D8%B2%D8%A7%DA%A9%DB%8C%D8%B3",
-    "/tag/%D9%87%D9%86%D8%B1_%D8%B4%D9%81%D8%A7%D9%81_%D8%A7%D9%86%D8%AF%DB%8C%D8%B4%DB%8C%D8%AF%D9%86"
-  ],
+  "new_snapshot_tag_routes": [],
   "new_snapshot_tag_routes_missing_from_candidate": [],
-  "new_snapshot_pagination_routes": [
-    "/category/دیالوگ ها/page/16"
-  ],
+  "new_snapshot_pagination_routes": [],
   "new_snapshot_pagination_routes_missing_from_candidate": [],
   "old_only_routes": [
     "/",
@@ -10943,41 +10931,6 @@
     "/search",
     "/sitemap.xml"
   ],
-  "new_snapshot_routes": [
-    "/post/2130",
-    "/post/2131",
-    "/post/2132",
-    "/post/2133",
-    "/post/2134",
-    "/post/2135",
-    "/post/2136",
-    "/post/2137",
-    "/post/2138",
-    "/post/2139",
-    "/post/2140",
-    "/post/2141",
-    "/post/2142",
-    "/post/2143",
-    "/post/2144",
-    "/post/2145",
-    "/post/2146",
-    "/post/اون-نمیدونه-من-پسرشم،-1797604208291",
-    "/post/اکنون-دیگر-میدانم-سعادت-چیست،-1797582608409",
-    "/post/برای-هر-رنجی-مرزی-وجود-دارد-1798446608591",
-    "/post/حـالا-بـایـد-کنـار-تـو-بـودم-،-1797593408288",
-    "/post/حق-با-تو-بود-پاتریک-1797690608373",
-    "/post/خیلی-به-چیزی-وابسته-نباش؛-1797409808364",
-    "/post/دردهایت-را-دورت-نچین-1798475408333",
-    "/post/زنها-وقتی-رازی-در-دل-دارند-،-1797496208272",
-    "/post/شاید-کمترین-فایدهاش-این-باشد-1797525008246",
-    "/post/غالباً-فکر-میکردم-که-1797669008365",
-    "/post/فکر-آزاد،-1797697808256",
-    "/post/ما-1797420608385",
-    "/post/ما-اون-عشقی-رو-می-پذیریم-که-فکر-می-کنیم-لیاقتش-رو-داریم-1797431408402",
-    "/post/مداد-اگرچه-فقط-کار-میدهد-دستم-1797679808237",
-    "/post/چه-آرامش-بزرگیه-اینکه-بدونی-1797438608286",
-    "/post/گاهی-آدم-وسط-شلوغی-مترو،-1797611408362",
-    "/post/گاهی-از-شدت-دلتنگی-1797507008221"
-  ],
+  "new_snapshot_routes": [],
   "new_control_routes": []
 }
