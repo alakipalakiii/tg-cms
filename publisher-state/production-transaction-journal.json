@@ -1,7 +1,63 @@
 {
-  "active": null,
+  "active": {
+    "build_bundle_sha256": null,
+    "content_revision": 685,
+    "created_at": "2026-12-28T21:28:32.178697+00:00",
+    "execution_attempts": [
+      {
+        "attempt_id": "1",
+        "run_id": "52389194154",
+        "source": "workflow_dispatch",
+        "timestamp": "2026-12-28T21:28:32.178697+00:00"
+      }
+    ],
+    "logical_transaction_id": "c39df3417352d6f19f58497d60276a6c1df4f1ad7c8ba5bafc628fae605593a9",
+    "operations": {
+      "deploy_zero_percent": {
+        "attempts": [],
+        "intent_state": "NOT_STARTED",
+        "operation_id": "deeb07f9d2e196209dc8e58d9d15618a25b5d302abbad87a4f47ce3f8b6bcd22",
+        "result_state": "NOT_REPORTED"
+      },
+      "promote": {
+        "attempts": [],
+        "intent_state": "NOT_STARTED",
+        "operation_id": "204d69df39f3d1bc5ca68b72b7e3cb6a3c1552c90887e13544fd4e0127a803ff",
+        "result_state": "NOT_REPORTED"
+      },
+      "rollback": {
+        "attempts": [],
+        "intent_state": "NOT_STARTED",
+        "operation_id": "b2d80d8719df79f9c0745ae34316e355a7a0fdbcdaff8277db6bf066182ed52f",
+        "result_state": "NOT_REPORTED"
+      },
+      "upload_version": {
+        "attempts": [],
+        "intent_state": "NOT_STARTED",
+        "operation_id": "2624460bc9e3191f85d8b347ede3f8b166b029be1624c0276e4d287331b98299",
+        "result_state": "NOT_REPORTED"
+      }
+    },
+    "presentation_source_sha": "fd0a3e3223265b9da96edd2a7f6e5d5b18753775",
+    "proof_evidence_sha256": null,
+    "recovery_status": "NONE",
+    "state": "admitted",
+    "state_commit_sha": null,
+    "transitions": [
+      {
+        "from": null,
+        "timestamp": "2026-12-28T21:28:32.178697+00:00",
+        "to": "admitted"
+      }
+    ],
+    "trigger_sources": [
+      "workflow_dispatch"
+    ],
+    "updated_at": "2026-12-28T21:28:32.178697+00:00",
+    "worker": "mahoon-art-magazine"
+  },
   "contract": "MAHOON_PUBLISHER_TRANSACTION_JOURNAL_V2",
-  "generation": 555,
+  "generation": 556,
   "history": [
     {
       "build_bundle_sha256": null,
