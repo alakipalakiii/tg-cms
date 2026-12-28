@@ -1,0 +1,133 @@
+name: MAHOON controlled same-version baseline recovery
+
+on:
+  workflow_dispatch:
+    inputs:
+      ready:
+        description: Type YES to authorize this single controlled recovery
+        required: true
+        type: choice
+        options: ["NO", "YES"]
+      transaction_id:
+        description: Exact active clean build_ready transaction ID to reset to admitted
+        required: true
+        type: string
+      expected_revision:
+        description: Exact active transaction content revision
+        required: true
+        type: string
+      old_deployment_id:
+        description: Persisted deployment ID expected to match current state
+        required: true
+        type: string
+      live_deployment_id:
+        description: Verified live deployment ID at the same 100-percent version
+        required: true
+        type: string
+      current_version:
+        description: Persisted current STATIC version ID expected at 100 percent live
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: mahoon-production-publisher
+  cancel-in-progress: false
+
+jobs:
+  same-version-readback:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.ready == 'YES' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { contents: read }
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_READ_API_TOKEN }}
+      CF_ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      CF_HOSTNAME: ${{ vars.CLOUDFLARE_EXPECTED_HOSTNAME }}
+      CF_WORKER: mahoon-art-magazine
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main, persist-credentials: false }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Verify Cloudflare identity and read only same-version deployment drift evidence
+        run: |
+          python tools/publisher/same_version_baseline_recovery.py read-evidence \
+            --repository . \
+            --worker "$CF_WORKER" \
+            --hostname "$CF_HOSTNAME" \
+            --account "$CF_ACCOUNT" \
+            --output same-version-live-evidence.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mahoon-same-version-baseline-evidence-${{ github.run_id }}
+          path: same-version-live-evidence.json
+          if-no-files-found: error
+
+  reconcile-baseline-state:
+    needs: [same-version-readback]
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.ready == 'YES' && needs.same-version-readback.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main, fetch-depth: 0 }
+      - uses: actions/download-artifact@v4
+        with:
+          name: mahoon-same-version-baseline-evidence-${{ github.run_id }}
+          path: handoff
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Persist only the verified deployment_id reconciliation commit
+        env:
+          EXPECTED_OLD_DEPLOYMENT_ID: ${{ inputs.old_deployment_id }}
+          EXPECTED_LIVE_DEPLOYMENT_ID: ${{ inputs.live_deployment_id }}
+          EXPECTED_CURRENT_VERSION: ${{ inputs.current_version }}
+        run: |
+          python tools/publisher/same_version_baseline_recovery.py apply \
+            --repository . \
+            --worker mahoon-art-magazine \
+            --evidence handoff/same-version-live-evidence.json \
+            --expected-old-deployment-id "$EXPECTED_OLD_DEPLOYMENT_ID" \
+            --expected-live-deployment-id "$EXPECTED_LIVE_DEPLOYMENT_ID" \
+            --expected-current-version "$EXPECTED_CURRENT_VERSION" \
+            --remote origin --branch main \
+            --output baseline-reconciliation-receipt.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mahoon-same-version-baseline-receipt-${{ github.run_id }}
+          path: baseline-reconciliation-receipt.json
+          if-no-files-found: warn
+
+  reset-build-ready:
+    needs: [reconcile-baseline-state]
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.ready == 'YES' && needs.reconcile-baseline-state.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main, fetch-depth: 0 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Reset only the exact clean build_ready transaction for a fresh rebuild
+        env:
+          TRANSACTION_ID: ${{ inputs.transaction_id }}
+          EXPECTED_REVISION: ${{ inputs.expected_revision }}
+        run: |
+          python tools/publisher/workflow_stage_cli.py reset-build-ready \
+            --repository . \
+            --transaction-id "$TRANSACTION_ID" \
+            --expected-revision "$EXPECTED_REVISION" \
+            --remote origin --branch main | tee build-ready-reset-receipt.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mahoon-build-ready-reset-receipt-${{ github.run_id }}
+          path: build-ready-reset-receipt.json
+          if-no-files-found: warn
