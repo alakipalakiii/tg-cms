@@ -64,6 +64,118 @@ def _writer(repository: str | Path, worker: str, remote: str, branch: str) -> Gi
 def _writer_journal_path(writer: GitJournalWriter) -> Path:
     return writer.root / "publisher-state/production-transaction-journal.json"
 
+
+def retire_superseded_zero_percent_auto(repository: str | Path, live_evidence_path: str | Path,
+                                        remote: str, branch: str) -> dict:
+    """Retire only a proven older-revision zero-percent candidate from fresh live evidence."""
+    evidence = _json(live_evidence_path)
+    if set(evidence) != {"worker", "public_revision", "changed_at", "live_deployment"}:
+        raise ValueError("live evidence is malformed")
+    if (evidence["worker"] != DEFAULT_WORKER
+            or type(evidence["public_revision"]) is not int
+            or evidence["public_revision"] < 1
+            or not isinstance(evidence["changed_at"], str)
+            or not evidence["changed_at"].strip()
+            or not isinstance(evidence["live_deployment"], dict)):
+        raise ValueError("live evidence is malformed")
+    writer = _writer(repository, DEFAULT_WORKER, remote, branch)
+    state, generation, digest = writer._confirm_current()
+    active, pending = state.get("active"), state.get("pending")
+    if active is None or pending is not None:
+        return {"status": "NO_ACTION", "reason": "NO_ACTIVE_TRANSACTION"}
+    if not isinstance(active, Mapping):
+        raise ValueError("active transaction is malformed")
+    operations = active.get("operations")
+    if not isinstance(operations, Mapping):
+        raise ValueError("active transaction operations are malformed")
+
+    def applied_once(operation: object) -> bool:
+        return (isinstance(operation, Mapping)
+                and operation.get("intent_state") == "RECORDED"
+                and operation.get("result_state") == "APPLIED"
+                and isinstance(operation.get("attempts"), list)
+                and len(operation["attempts"]) == 1)
+
+    def untouched(operation: object) -> bool:
+        return (isinstance(operation, Mapping)
+                and operation.get("intent_state") == "NOT_STARTED"
+                and operation.get("result_state") == "NOT_REPORTED"
+                and operation.get("attempts") == [])
+
+    upload = operations.get("upload_version")
+    zero = operations.get("deploy_zero_percent")
+    promote = operations.get("promote")
+    rollback = operations.get("rollback")
+    if not (active.get("worker") == DEFAULT_WORKER
+            and active.get("state") == "operation_reported"
+            and active.get("recovery_status") == "NONE"
+            and isinstance(active.get("build_bundle_sha256"), str)
+            and active.get("proof_evidence_sha256") is None
+            and active.get("state_commit_sha") is None
+            and applied_once(upload) and applied_once(zero)
+            and untouched(promote) and untouched(rollback)):
+        return {"status": "NO_ACTION", "reason": "NOT_SUPERSEDED_ZERO_CANDIDATE"}
+    revision = active.get("content_revision")
+    if type(revision) is not int or revision < 1:
+        raise ValueError("active transaction revision is invalid")
+    if evidence["public_revision"] <= revision:
+        return {"status": "NO_ACTION", "reason": "NO_NEWER_PUBLIC_REVISION"}
+
+    published = _json(Path(repository).resolve() / "publisher-state/published-static-state.json")
+    baseline = published.get("current_version")
+    if (published.get("current_version_type") != "STATIC"
+            or not isinstance(baseline, str) or not baseline.strip() or baseline != baseline.strip()):
+        raise ValueError("persisted baseline state is invalid")
+    live = evidence["live_deployment"]
+    deployment_id = live.get("id")
+    if (not isinstance(deployment_id, str) or not deployment_id
+            or deployment_id != deployment_id.strip()):
+        raise ValueError("live deployment identity is invalid")
+    versions = live.get("versions")
+    if not isinstance(versions, list) or len(versions) != 2:
+        raise ValueError("live deployment allocation is malformed")
+    observed: dict[str, int] = {}
+    for item in versions:
+        if not isinstance(item, Mapping):
+            raise ValueError("live deployment allocation is malformed")
+        version_id, percentage = item.get("version_id"), item.get("percentage")
+        if (not isinstance(version_id, str) or not version_id or version_id != version_id.strip()
+                or version_id in observed or type(percentage) is not int
+                or not 0 <= percentage <= 100):
+            raise ValueError("live deployment allocation is malformed")
+        observed[version_id] = percentage
+    candidates = [version_id for version_id, percentage in observed.items()
+                  if percentage == 0 and version_id != baseline]
+    if observed.get(baseline) != 100 or len(candidates) != 1 or set(observed) != {baseline, candidates[0]}:
+        raise ValueError("live deployment is not the exact 100/0 baseline/candidate split")
+    candidate = candidates[0]
+    upload_attempt, zero_attempt = upload["attempts"][0], zero["attempts"][0]
+    try:
+        upload_reference = upload_attempt["evidence"]["reference"]
+        zero_reference = zero_attempt["evidence"]["reference"]
+    except (KeyError, TypeError):
+        raise ValueError("zero-percent candidate mutation evidence is incomplete") from None
+    result = writer.retire_superseded_zero_percent_v2(
+        active["logical_transaction_id"], revision,
+        expected_generation=generation, expected_digest=digest,
+        expected_build_bundle_sha256=active["build_bundle_sha256"],
+        expected_upload_attempt_id=upload_attempt["attempt_id"],
+        expected_upload_operation_id=upload["operation_id"],
+        expected_upload_intent_sha256=upload_attempt["intent_artifact_sha256"],
+        expected_upload_result_sha256=upload_reference,
+        expected_zero_attempt_id=zero_attempt["attempt_id"],
+        expected_zero_operation_id=zero["operation_id"],
+        expected_zero_intent_sha256=zero_attempt["intent_artifact_sha256"],
+        expected_zero_result_sha256=zero_reference,
+        expected_zero_deployment_id=deployment_id,
+        expected_baseline_version_id=baseline,
+        expected_candidate_version_id=candidate,
+        live_revision=evidence["public_revision"],
+        live_deployment=live,
+    )
+    result["observed_changed_at"] = evidence["changed_at"]
+    return result
+
 def _is_blocked_unknown_recovery(jstate: Mapping[str, Any], active: Mapping[str, Any]) -> bool:
     """Gate 1: exactly one unknown-upload recovery slot that a PUBLISH may re-admit.
 
@@ -1032,6 +1144,14 @@ def _parser() -> argparse.ArgumentParser:
     retire_zero_percent.add_argument("--remote", default="origin")
     retire_zero_percent.add_argument("--branch", default="main")
 
+    auto_retire_zero = commands.add_parser(
+        "retire-superseded-zero-percent-auto",
+        help="Scheduled recovery: derive exact lineage from the journal and retire only a newer-revision zero-percent candidate")
+    auto_retire_zero.add_argument("--repository", required=True)
+    auto_retire_zero.add_argument("--live-evidence", required=True)
+    auto_retire_zero.add_argument("--remote", default="origin")
+    auto_retire_zero.add_argument("--branch", default="main")
+
     retire_superseded = commands.add_parser("retire-stale-admitted-superseded",
                                             help="Close a pristine admitted active transaction and promote the queued newer pending revision in one CAS-guarded commit")
     retire_superseded.add_argument("--repository", required=True)
@@ -1629,6 +1749,9 @@ def main(argv: list[str] | None = None) -> int:
                 live_deployment=evidence["live_deployment"],
             )
             output["observed_changed_at"] = evidence["changed_at"]
+        elif args.command == "retire-superseded-zero-percent-auto":
+            output = retire_superseded_zero_percent_auto(
+                args.repository, args.live_evidence, args.remote, args.branch)
         elif args.command == "retire-stale-admitted":
             writer = _writer(args.repository, DEFAULT_WORKER, args.remote, args.branch)
             public_revision, changed_at, _metadata = fetch_public_content_revision()

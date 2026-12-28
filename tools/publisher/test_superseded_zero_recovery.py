@@ -6,7 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -23,6 +23,7 @@ from publisher.transaction_journal import (
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github/workflows/mahoon-static-publisher.yml"
+AUTO_WORKFLOW = ROOT / ".github/workflows/mahoon-superseded-zero-auto-recovery.yml"
 WORKER = "mahoon-art-magazine"
 JOURNAL = "publisher-state/production-transaction-journal.json"
 REV = 656
@@ -398,6 +399,99 @@ class SupersededZeroRetirementTests(unittest.TestCase):
                 self.assertEqual(2, cli.main(self._cli_retire_args(path)))
         self.assertEqual((generation, digest), self.repo.gen_and_digest())
 
+    def _write_published_state(self):
+        path = self.repo.root / "publisher-state/published-static-state.json"
+        path.write_text(json.dumps({"current_version_type": "STATIC",
+                                    "current_version": BASELINE}), encoding="utf-8")
+        git(self.repo.root, "add", "publisher-state/published-static-state.json")
+        git(self.repo.root, "commit", "-m", "published baseline fixture")
+        git(self.repo.root, "push", "origin", "main")
+
+    def _write_auto_evidence(self, evidence, name="auto-live-evidence.json"):
+        path = self.repo.root.parent / name
+        path.write_text(json.dumps(evidence), encoding="utf-8")
+        return path
+
+    def _auto_retire(self, evidence=None):
+        evidence_path = self._write_auto_evidence(live_evidence() if evidence is None else evidence)
+        captured = io.StringIO()
+        with redirect_stdout(captured):
+            code = cli.main([
+                "retire-superseded-zero-percent-auto",
+                "--repository", str(self.repo.root),
+                "--live-evidence", str(evidence_path),
+                "--remote", "origin", "--branch", "main",
+            ])
+        return code, json.loads(captured.getvalue())
+
+    def test_auto_cli_derives_lineage_and_retires_exactly_once(self):
+        self._write_published_state()
+        before = git(self.repo.root, "rev-parse", "HEAD")
+        generation, _digest = self.repo.gen_and_digest()
+        code, result = self._auto_retire()
+        self.assertEqual(0, code)
+        self.assertEqual("RETIRED_BLOCKED", result["status"])
+        self.assertEqual(generation + 1, result["generation"])
+        self.assertEqual((TX, REV, LIVE_REV, CHANGED_AT, BASELINE, CANDIDATE, ZERO_DEPLOY),
+                         (result["retired_transaction_id"], result["retired_revision"],
+                          result["observed_public_revision"], result["observed_changed_at"],
+                          result["baseline_version_id"], result["candidate_version_id"],
+                          result["zero_percent_deployment_id"]))
+        self.assertIsNone(self.repo.journal()["active"])
+        self.assertEqual(before, git(self.repo.root, "rev-parse", f"{result['remote_head']}^"))
+        head = git(self.repo.root, "rev-parse", "HEAD")
+        code, result = self._auto_retire()
+        self.assertEqual((0, "NO_ACTION", "NO_ACTIVE_TRANSACTION"),
+                         (code, result["status"], result["reason"]))
+        self.assertEqual(head, git(self.repo.root, "rev-parse", "HEAD"))
+
+    def test_auto_cli_no_action_when_revision_not_newer_or_shape_not_candidate(self):
+        self._write_published_state()
+        generation, digest = self.repo.gen_and_digest()
+        for revision in (REV, REV - 1):
+            with self.subTest(revision=revision):
+                code, result = self._auto_retire(live_evidence(revision=revision))
+                self.assertEqual((0, "NO_ACTION", "NO_NEWER_PUBLIC_REVISION"),
+                                 (code, result["status"], result["reason"]))
+        self.assertEqual((generation, digest), self.repo.gen_and_digest())
+        with tempfile.TemporaryDirectory(prefix="mahoon-zero-auto-progress-") as temp:
+            repo = ZeroRetirementRepo(Path(temp), promote=True)
+            evidence_path = Path(temp) / "auto-live-evidence.json"
+            evidence_path.write_text(json.dumps(live_evidence()), encoding="utf-8")
+            captured = io.StringIO()
+            with redirect_stdout(captured):
+                code = cli.main([
+                    "retire-superseded-zero-percent-auto", "--repository", str(repo.root),
+                    "--live-evidence", str(evidence_path), "--remote", "origin", "--branch", "main",
+                ])
+            result = json.loads(captured.getvalue())
+            self.assertEqual((0, "NO_ACTION", "NOT_SUPERSEDED_ZERO_CANDIDATE"),
+                             (code, result["status"], result["reason"]))
+            self.assertIsNotNone(repo.journal()["active"])
+
+    def test_auto_cli_rejects_bad_live_split_without_remote_write(self):
+        self._write_published_state()
+        generation, digest = self.repo.gen_and_digest()
+        bad_deployments = (
+            deployment(candidate_pct=10, baseline_pct=90),
+            deployment(candidate=None),
+            {**deployment(), "versions": deployment()["versions"] + [
+                {"version_id": "extra", "percentage": 0}]},
+            deployment(version_id=""),
+        )
+        for index, bad in enumerate(bad_deployments):
+            evidence_path = self._write_auto_evidence(
+                live_evidence(deploy=bad), f"bad-auto-live-evidence-{index}.json")
+            with self.subTest(index=index), redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                code = cli.main([
+                    "retire-superseded-zero-percent-auto",
+                    "--repository", str(self.repo.root),
+                    "--live-evidence", str(evidence_path),
+                    "--remote", "origin", "--branch", "main",
+                ])
+                self.assertEqual(2, code)
+        self.assertEqual((generation, digest), self.repo.gen_and_digest())
+        self.assertIsNotNone(self.repo.journal()["active"])
 
 class SupersededZeroBreakerTests(unittest.TestCase):
     def setUp(self):
@@ -599,6 +693,47 @@ class SupersededZeroWorkflowContractTests(unittest.TestCase):
             "expected-revision 656",
             "incident-run '49840341813'",
             "failed-job 'pre-promotion-proof'",
+        ):
+            self.assertIn(value, runs)
+
+
+class SupersededZeroAutoWorkflowContractTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.workflow = yaml.load(AUTO_WORKFLOW.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+        cls.jobs = cls.workflow["jobs"]
+
+    def test_schedule_and_concurrency_serialize_with_publisher(self):
+        triggers = self.workflow["on"]
+        self.assertEqual("5,35 * * * *", triggers["schedule"][0]["cron"])
+        self.assertIn("workflow_dispatch", triggers)
+        self.assertEqual("mahoon-production-publisher", self.workflow["concurrency"]["group"])
+        self.assertEqual("false", self.workflow["concurrency"]["cancel-in-progress"])
+
+    def test_readback_job_is_read_only_and_uses_read_token(self):
+        job = self.jobs["superseded-zero-readback"]
+        self.assertEqual({"contents": "read"}, job["permissions"])
+        self.assertIn("CLOUDFLARE_READ_API_TOKEN", job["env"]["CLOUDFLARE_API_TOKEN"])
+        runs = "\n".join(str(s.get("run", "")) for s in job["steps"])
+        self.assertIn("read-superseded-zero-evidence", runs)
+        self.assertNotIn("retire-superseded-zero-percent-auto", runs)
+
+    def test_retire_job_is_contents_write_only_without_cloudflare(self):
+        job = self.jobs["retire-superseded-zero"]
+        self.assertEqual({"contents": "write"}, job["permissions"])
+        self.assertEqual(["superseded-zero-readback"], job["needs"]
+                         if isinstance(job["needs"], list) else [job["needs"]])
+        self.assertIn("needs.superseded-zero-readback.result == 'success'", job["if"])
+        serialized = yaml.dump(job, sort_keys=True)
+        self.assertNotIn("CLOUDFLARE", serialized)
+        self.assertNotIn("secrets.", serialized)
+        self.assertIsNone(job.get("env"))
+        runs = "\n".join(str(s.get("run", "")) for s in job["steps"])
+        for value in (
+            "retire-superseded-zero-percent-auto",
+            "recover-superseded-zero-percent",
+            "--authorized",
+            "auto-recovery-result.json",
         ):
             self.assertIn(value, runs)
 

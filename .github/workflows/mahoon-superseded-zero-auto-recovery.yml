@@ -1,0 +1,100 @@
+name: MAHOON automatic superseded zero-percent recovery
+
+on:
+  schedule:
+    - cron: "5,35 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: mahoon-production-publisher
+  cancel-in-progress: false
+
+jobs:
+  superseded-zero-readback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { contents: read }
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_READ_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      MAHOON_WRANGLER: npx wrangler@4.83.0
+      MAHOON_PUBLIC_CONTENT_REVISION_API: https://mahoon-content-revision.morentoofficial.workers.dev/public/content-revision-v1
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Read fresh public revision and active deployment evidence
+        run: python tools/publisher/workflow_stage_cli.py read-superseded-zero-evidence | tee superseded-zero-live-evidence.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: a7-superseded-zero-auto-evidence-${{ github.run_id }}
+          path: superseded-zero-live-evidence.json
+          if-no-files-found: error
+
+  retire-superseded-zero:
+    needs: [superseded-zero-readback]
+    if: ${{ needs.superseded-zero-readback.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main, fetch-depth: 0 }
+      - uses: actions/download-artifact@v4
+        with:
+          name: a7-superseded-zero-auto-evidence-${{ github.run_id }}
+          path: handoff
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Retire only the evidence-proven superseded zero-percent candidate
+        run: |
+          set -euo pipefail
+          python tools/publisher/workflow_stage_cli.py retire-superseded-zero-percent-auto \
+            --repository . \
+            --live-evidence handoff/superseded-zero-live-evidence.json \
+            --remote origin --branch main > auto-recovery-result.json
+          cat auto-recovery-result.json
+      - name: Close an OPEN breaker only against the exact retirement receipt
+        env:
+          FIX_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          status="$(python -c "import json; print(json.load(open('auto-recovery-result.json')).get('status',''))")"
+          if [ "$status" != "RETIRED_BLOCKED" ]; then exit 0; fi
+          breaker_state="$(python -c "import json; print(json.load(open('publisher-state/scheduled-publish-circuit-breaker.json')).get('state',''))")"
+          if [ "$breaker_state" != "OPEN" ]; then exit 0; fi
+          tx="$(python -c "import json; print(json.load(open('auto-recovery-result.json'))['retired_transaction_id'])")"
+          rev="$(python -c "import json; print(json.load(open('auto-recovery-result.json'))['retired_revision'])")"
+          incident="$(python -c "import json; print(json.load(open('publisher-state/scheduled-publish-circuit-breaker.json')).get('failed_run_id',''))")"
+          failed_job="$(python -c "import json; print(json.load(open('publisher-state/scheduled-publish-circuit-breaker.json')).get('failed_job',''))")"
+          python tools/publisher/scheduled_circuit_breaker.py recover-superseded-zero-percent \
+            --path publisher-state/scheduled-publish-circuit-breaker.json \
+            --journal publisher-state/production-transaction-journal.json \
+            --published-state publisher-state/published-static-state.json \
+            --receipt auto-recovery-result.json \
+            --live-evidence handoff/superseded-zero-live-evidence.json \
+            --transaction-id "$tx" --expected-revision "$rev" \
+            --incident-run "$incident" --failed-job "$failed_job" \
+            --fix-sha "$FIX_SHA" --authorized | tee breaker-recovery.json
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add publisher-state/scheduled-publish-circuit-breaker.json
+          if ! git diff --cached --quiet; then
+            git commit -m 'chore: close superseded zero-percent publisher breaker'
+            git push origin HEAD:main
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a7-superseded-zero-auto-recovery-${{ github.run_id }}
+          path: |
+            auto-recovery-result.json
+            breaker-recovery.json
+          if-no-files-found: ignore
