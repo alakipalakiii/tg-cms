@@ -1,0 +1,107 @@
+name: Mahoon Temporary Zone HTTP/2 Setting
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "read, disable, or enable http2 for the zone"
+        required: true
+        default: "read"
+        type: choice
+        options:
+          - read
+          - disable
+          - enable
+
+permissions:
+  contents: read
+
+jobs:
+  zone-setting:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CF_ZONE_NAME: mahoonartmagazine.ir
+      CF_MAIN_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CF_READ_TOKEN: ${{ secrets.CLOUDFLARE_READ_API_TOKEN }}
+    steps:
+      - name: Read or update zone HTTP/2 setting
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request, urllib.error
+
+          zone_name = os.environ['CF_ZONE_NAME']
+          main_token = os.environ['CF_MAIN_TOKEN']
+          read_token = os.environ['CF_READ_TOKEN']
+          action = "${{ inputs.action }}"
+
+          def call(method, path, token, body=None):
+              req = urllib.request.Request(
+                  'https://api.cloudflare.com/client/v4' + path,
+                  data=None if body is None else json.dumps(body).encode(),
+                  method=method,
+                  headers={'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json'},
+              )
+              try:
+                  with urllib.request.urlopen(req, timeout=30) as r:
+                      return r.status, json.loads(r.read().decode())
+              except urllib.error.HTTPError as e:
+                  raw = e.read().decode(errors='replace')
+                  try:
+                      payload = json.loads(raw)
+                  except Exception:
+                      payload = {'raw': raw[:500]}
+                  return e.code, payload
+
+          def summarize(data):
+              out = []
+              for item in data.get('result') or []:
+                  if not isinstance(item, dict):
+                      continue
+                  sid = str(item.get('id', ''))
+                  if any(k in sid for k in ('http', 'quic', '0rtt', 'tls', 'ssl', 'cache', 'compress', 'brotli', 'rocket', 'early', 'priority', 'websocket', 'security', 'hotlink', 'polish', 'mirage', 'speed')):
+                      out.append(f"{sid}={item.get('value')} (editable={item.get('editable')})")
+              return out
+
+          # Zone lookup and settings read: prefer read-only token, fall back to main token.
+          token = read_token or main_token
+          status, data = call('GET', '/zones?name=' + zone_name, token)
+          print('zone lookup status', status, 'success', data.get('success'))
+          if status != 200 or not data.get('result'):
+              print(json.dumps({'errors': data.get('errors')}, ensure_ascii=False)[:1000])
+              raise SystemExit(1)
+          zone_id = data['result'][0]['id']
+          print('zone', zone_name, zone_id)
+
+          status, settings = call('GET', '/zones/' + zone_id + '/settings', token)
+          print('settings read status', status, 'success', settings.get('success'))
+          if status != 200:
+              print(json.dumps({'errors': settings.get('errors')}, ensure_ascii=False)[:1000])
+              # Try main token for settings read if read token lacks permission.
+              status2, settings = call('GET', '/zones/' + zone_id + '/settings', main_token)
+              print('settings read with main token status', status2, 'success', settings.get('success'))
+          if status in (200,) or status2 == 200:
+              for line in summarize(settings):
+                  print('SETTING', line)
+          else:
+              print('cannot read settings; errors:', json.dumps(settings.get('errors'), ensure_ascii=False)[:1000])
+
+          if action == 'read':
+              raise SystemExit(0)
+          if action not in ('disable', 'enable'):
+              raise SystemExit('invalid action')
+
+          value = 'off' if action == 'disable' else 'on'
+          status, patched = call('PATCH', '/zones/' + zone_id + '/settings/http2', main_token, {'value': value})
+          print('patch http2 ->', value, 'status', status, 'success', patched.get('success'))
+          if status != 200:
+              print(json.dumps({'errors': patched.get('errors')}, ensure_ascii=False)[:1500])
+              raise SystemExit(1)
+          print('PATCHED http2 =', (patched.get('result') or {}).get('value'))
+
+          status, verify = call('GET', '/zones/' + zone_id + '/settings/http2', token)
+          print('verify http2 status', status, 'success', verify.get('success'), 'value', (verify.get('result') or {}).get('value'))
+          if status != 200:
+              print(json.dumps({'errors': verify.get('errors')}, ensure_ascii=False)[:1000])
+          PY
