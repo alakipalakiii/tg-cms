@@ -1,8 +1,8 @@
 {
-  "current_version": "de8efa79-4e08-4df2-b4d1-292e029f31c4",
-  "previous_version": "dbb762c2-616a-4d90-bbe2-45624159b5e8",
+  "current_version": "5538896b-7c32-46b0-be78-ac0d8f6ee68d",
+  "previous_version": "de8efa79-4e08-4df2-b4d1-292e029f31c4",
   "current_version_type": "STATIC",
-  "deployment_id": "cf6ad3fb-4f43-44fa-a338-ed83c8fa07a7",
-  "artifact_seal": "ee97d986d49f341f59afde80e501e006c9487220a88c3ffde5b447fea83285ed",
-  "content_fingerprint": "2505146e46ed59ded348ca5fe6216c72186053a44ff079a89a8ce1af2c56bded"
+  "deployment_id": "39f98a08-5019-4071-805f-1ea50b060e71",
+  "artifact_seal": "140aae197e46f9aaed95aaaadccfb9c5fc6cced47438de54be8c037bfe57af66",
+  "content_fingerprint": "e63e6031040f7575ad50d6d425ae5c424872875f84ec90a130051988312c94c8"
 }

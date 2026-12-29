@@ -7919,6 +7919,18 @@
       "detected_mime": "image/jpeg"
     },
     {
+      "source_identifier": "AgACAgQAAyEFAASOdxB-AAIHf2szw_DBu1T0igIIMUQns2s1qW-qAAJyEWsb_g6RUWuNu331tLUxAQADAgADeQADPQQ",
+      "immutable_path": "/media/70/700e8ab9b275ad35d2e1e742c8a2f889b0a388de8d1bcdd37e606d9f633c466b.jpg",
+      "sha256": "700e8ab9b275ad35d2e1e742c8a2f889b0a388de8d1bcdd37e606d9f633c466b",
+      "mime": "image/jpeg",
+      "media_type": "photo",
+      "fallback": false,
+      "post_ids": [
+        2149
+      ],
+      "detected_mime": "image/jpeg"
+    },
+    {
       "source_identifier": "AgACAgQAAyEFAASOdxB-AAIHfWszb5BpjGIbxSHDzIeDSEzTD9-fAAJxEWsb_g6RUdfJ39QgQcluAQADAgADeQADPQQ",
       "immutable_path": "/media/ae/ae093bf7ae6e047f2a3d750607fb7fd6a846e8f17c6773190a411468b68a4afe.jpg",
       "sha256": "ae093bf7ae6e047f2a3d750607fb7fd6a846e8f17c6773190a411468b68a4afe",
@@ -9278,8 +9290,8 @@
   ],
   "stats": {
     "mode": "REQUIRED_SET_ONLY",
-    "required_distinct": 723,
-    "published": 704,
+    "required_distinct": 724,
+    "published": 705,
     "new": 1,
     "fallback": 18,
     "unresolved": 0,
@@ -14060,7 +14072,7 @@
     "cloudflare_hash": "700e8ab9b275ad35d2e1e742c8a2f889",
     "size": 138356,
     "mime": "image/jpeg",
-    "source": "https://api.mahoonartmagazine.ir/media/AgACAgQAAyEFAASOdxB-AAIGlWrPvClGQF7VPD9aqZzlqHHglacTAAJDEWsbGjFZUgle8RhdceiaAQADAgADeQADPQQ",
+    "source": "https://api.mahoonartmagazine.ir/media/AgACAgQAAyEFAASOdxB-AAIHf2szw_DBu1T0igIIMUQns2s1qW-qAAJyEWsb_g6RUWuNu331tLUxAQADAgADeQADPQQ",
     "readiness": "PASS"
   },
   "/media/f3/f3504d9ab6bc3a26f9981516f98ed10390d5ec9beca5952aa81d31d5bf57e213.jpg": {
