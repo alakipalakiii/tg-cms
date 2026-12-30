@@ -4730,7 +4730,7 @@
     "/tag/Osho",
     "/tag/Stephen_William_Hawking"
   ],
-  "baseline_route_count": 4721,
+  "baseline_route_count": 4727,
   "snapshot_derived_route_count": 4658,
   "snapshot_post_route_count": 4082,
   "canonical_post_aliases": {
@@ -10951,13 +10951,6 @@
     "/search",
     "/sitemap.xml"
   ],
-  "new_snapshot_routes": [
-    "/post/2148",
-    "/post/2149",
-    "/post/2150",
-    "/post/باکستر-آینه-ات-شکسته-1798554608442",
-    "/post/رفاقت-مثل-آفروده؛-1798561808257",
-    "/post/وقتی-که-به-خوابی-بی-پایان-فرو-رفته-ام-1798543808286"
-  ],
+  "new_snapshot_routes": [],
   "new_control_routes": []
 }

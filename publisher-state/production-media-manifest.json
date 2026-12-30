@@ -9291,8 +9291,8 @@
   "stats": {
     "mode": "REQUIRED_SET_ONLY",
     "required_distinct": 724,
-    "published": 705,
-    "new": 1,
+    "published": 706,
+    "new": 0,
     "fallback": 18,
     "unresolved": 0,
     "source_redownloads": 0,
