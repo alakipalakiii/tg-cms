@@ -1,150 +1,7 @@
 {
-  "active": {
-    "build_bundle_sha256": "d1e36df43154d4df6de2d49f960035ed18180098516c1fdad8360efe718842c0",
-    "content_revision": 704,
-    "created_at": "2026-12-30T19:34:08.208489+00:00",
-    "execution_attempts": [
-      {
-        "attempt_id": "1",
-        "run_id": "52815773822",
-        "source": "schedule",
-        "timestamp": "2026-12-30T19:34:08.208489+00:00"
-      }
-    ],
-    "logical_transaction_id": "cde3641724634a83c15ab0a943656eac27d5e43ad41f095287a1e73978194f66",
-    "operations": {
-      "deploy_zero_percent": {
-        "attempts": [
-          {
-            "attempt_id": "9ebe8776-d6f6-46e4-9cc2-a2ee609d7b14",
-            "attempt_number": 1,
-            "evidence": {
-              "reference": "5750cee693e0b08ba714583dea7f41a222f05d2750ed49fc70bb97812e269abe",
-              "sha256": "73d8fc1bfb81db9da150514bc42a51466e25f9afe6593b4655179c1083b37cf3",
-              "type": "mutation_result_artifact"
-            },
-            "intent_artifact_sha256": "ec5ececb5a6518f546197bda2370c8131630b4bf26487270c4da65490c13e55e",
-            "intent_at": "2026-12-30T19:52:34.101333+00:00",
-            "intent_state": "RECORDED",
-            "result_at": "2026-12-30T19:54:31.891633+00:00",
-            "result_digest": "0ab770df8b8a56f21a9fcb4c302180c36429b9eb6057ff3374870835274c97d7",
-            "result_state": "APPLIED"
-          }
-        ],
-        "intent_state": "RECORDED",
-        "operation_id": "4f5117eb3acaf706be2026d81652dde995b724320f7487e1ba7f6e292375802e",
-        "result_state": "APPLIED"
-      },
-      "promote": {
-        "attempts": [
-          {
-            "attempt_id": "1d6833ea-a9ec-44e5-b14d-96eb3e8c0d73",
-            "attempt_number": 1,
-            "evidence": {
-              "reference": "2c67e4ecd871d54e31ecb0ec1ad6369953698a9b39a3a34390721e0006c95dba",
-              "sha256": "27f09abddd6401bf1ffc83fc2f5d01bb20e06bcd530ad2ec7e9c1c0b5d29248d",
-              "type": "mutation_result_artifact"
-            },
-            "intent_artifact_sha256": "2a1b9bde8bce8652f7906dad6a5d38f2926275cde22febd96a9d2b9451c07203",
-            "intent_at": "2026-12-30T20:26:50.591200+00:00",
-            "intent_state": "RECORDED",
-            "result_at": "2026-12-30T20:28:30.789830+00:00",
-            "result_digest": "2c52c6e71fc667ec766697cdf1794a296ea1c5ce381a30ce06ddb9062ac2c356",
-            "result_state": "APPLIED"
-          }
-        ],
-        "intent_state": "RECORDED",
-        "operation_id": "19116243032d87f7129d193ceb1f146ed3ea553be9245609a38b7080efec0c95",
-        "result_state": "APPLIED"
-      },
-      "rollback": {
-        "attempts": [],
-        "intent_state": "NOT_STARTED",
-        "operation_id": "c15de7a67cc59810c5e55f4f958d6100ebecb3e9b5d8b74cf6972715c3f54d53",
-        "result_state": "NOT_REPORTED"
-      },
-      "upload_version": {
-        "attempts": [
-          {
-            "attempt_id": "aa2590d3-9d23-455f-94b6-dfb9629ee49d",
-            "attempt_number": 1,
-            "evidence": {
-              "reference": "94469421b0d1815627e14094c0534ccccd1137770eb1ccd4b44db07e3d607d4e",
-              "sha256": "9d5cf4667ea235b31ecc738a5e60748e065069a120e27b8351c0d75c0eec5857",
-              "type": "mutation_result_artifact"
-            },
-            "intent_artifact_sha256": "9b35343acd4fc63d2ef8372679abf6ff7f98c0c8694cd44ea8a6791428bddda7",
-            "intent_at": "2026-12-30T19:50:08.877989+00:00",
-            "intent_state": "RECORDED",
-            "result_at": "2026-12-30T19:52:05.962464+00:00",
-            "result_digest": "3f5a2160550fcc28bc42684274e514fa58449b28f3767b508e5cbbead144057a",
-            "result_state": "APPLIED"
-          }
-        ],
-        "intent_state": "RECORDED",
-        "operation_id": "fd01a596461b57354a40790b303e1ccc4c842a3671bc05910b4277bb56d83aac",
-        "result_state": "APPLIED"
-      }
-    },
-    "proof_evidence_sha256": "bca20adf23f901b2ec92f223621a43de82a60c10d08e9fee1e5f61709bcf77e9",
-    "recovery_status": "NONE",
-    "state": "ready_to_persist",
-    "state_commit_sha": null,
-    "transitions": [
-      {
-        "from": null,
-        "timestamp": "2026-12-30T19:34:08.208489+00:00",
-        "to": "admitted"
-      },
-      {
-        "from": "admitted",
-        "timestamp": "2026-12-30T19:48:55.888435+00:00",
-        "to": "build_ready"
-      },
-      {
-        "from": "build_ready",
-        "timestamp": "2026-12-30T19:50:08.878012+00:00",
-        "to": "intent_recorded"
-      },
-      {
-        "from": "intent_recorded",
-        "timestamp": "2026-12-30T19:52:05.962483+00:00",
-        "to": "operation_reported"
-      },
-      {
-        "from": "operation_reported",
-        "timestamp": "2026-12-30T19:52:34.101354+00:00",
-        "to": "intent_recorded"
-      },
-      {
-        "from": "intent_recorded",
-        "timestamp": "2026-12-30T19:54:31.891658+00:00",
-        "to": "operation_reported"
-      },
-      {
-        "from": "operation_reported",
-        "timestamp": "2026-12-30T20:26:50.591224+00:00",
-        "to": "intent_recorded"
-      },
-      {
-        "from": "intent_recorded",
-        "timestamp": "2026-12-30T20:28:30.789852+00:00",
-        "to": "operation_reported"
-      },
-      {
-        "from": "operation_reported",
-        "timestamp": "2026-12-30T21:09:41.437855+00:00",
-        "to": "ready_to_persist"
-      }
-    ],
-    "trigger_sources": [
-      "schedule"
-    ],
-    "updated_at": "2026-12-30T21:09:41.437872+00:00",
-    "worker": "mahoon-art-magazine"
-  },
+  "active": null,
   "contract": "MAHOON_PUBLISHER_TRANSACTION_JOURNAL_V2",
-  "generation": 616,
+  "generation": 617,
   "history": [
     {
       "build_bundle_sha256": null,
@@ -8656,6 +8513,155 @@
         "schedule"
       ],
       "updated_at": "2026-12-30T11:34:28.055591+00:00",
+      "worker": "mahoon-art-magazine"
+    },
+    {
+      "build_bundle_sha256": "d1e36df43154d4df6de2d49f960035ed18180098516c1fdad8360efe718842c0",
+      "content_revision": 704,
+      "created_at": "2026-12-30T19:34:08.208489+00:00",
+      "execution_attempts": [
+        {
+          "attempt_id": "1",
+          "run_id": "52815773822",
+          "source": "schedule",
+          "timestamp": "2026-12-30T19:34:08.208489+00:00"
+        }
+      ],
+      "logical_transaction_id": "cde3641724634a83c15ab0a943656eac27d5e43ad41f095287a1e73978194f66",
+      "operations": {
+        "deploy_zero_percent": {
+          "attempts": [
+            {
+              "attempt_id": "9ebe8776-d6f6-46e4-9cc2-a2ee609d7b14",
+              "attempt_number": 1,
+              "evidence": {
+                "reference": "5750cee693e0b08ba714583dea7f41a222f05d2750ed49fc70bb97812e269abe",
+                "sha256": "73d8fc1bfb81db9da150514bc42a51466e25f9afe6593b4655179c1083b37cf3",
+                "type": "mutation_result_artifact"
+              },
+              "intent_artifact_sha256": "ec5ececb5a6518f546197bda2370c8131630b4bf26487270c4da65490c13e55e",
+              "intent_at": "2026-12-30T19:52:34.101333+00:00",
+              "intent_state": "RECORDED",
+              "result_at": "2026-12-30T19:54:31.891633+00:00",
+              "result_digest": "0ab770df8b8a56f21a9fcb4c302180c36429b9eb6057ff3374870835274c97d7",
+              "result_state": "APPLIED"
+            }
+          ],
+          "intent_state": "RECORDED",
+          "operation_id": "4f5117eb3acaf706be2026d81652dde995b724320f7487e1ba7f6e292375802e",
+          "result_state": "APPLIED"
+        },
+        "promote": {
+          "attempts": [
+            {
+              "attempt_id": "1d6833ea-a9ec-44e5-b14d-96eb3e8c0d73",
+              "attempt_number": 1,
+              "evidence": {
+                "reference": "2c67e4ecd871d54e31ecb0ec1ad6369953698a9b39a3a34390721e0006c95dba",
+                "sha256": "27f09abddd6401bf1ffc83fc2f5d01bb20e06bcd530ad2ec7e9c1c0b5d29248d",
+                "type": "mutation_result_artifact"
+              },
+              "intent_artifact_sha256": "2a1b9bde8bce8652f7906dad6a5d38f2926275cde22febd96a9d2b9451c07203",
+              "intent_at": "2026-12-30T20:26:50.591200+00:00",
+              "intent_state": "RECORDED",
+              "result_at": "2026-12-30T20:28:30.789830+00:00",
+              "result_digest": "2c52c6e71fc667ec766697cdf1794a296ea1c5ce381a30ce06ddb9062ac2c356",
+              "result_state": "APPLIED"
+            }
+          ],
+          "intent_state": "RECORDED",
+          "operation_id": "19116243032d87f7129d193ceb1f146ed3ea553be9245609a38b7080efec0c95",
+          "result_state": "APPLIED"
+        },
+        "rollback": {
+          "attempts": [],
+          "intent_state": "NOT_STARTED",
+          "operation_id": "c15de7a67cc59810c5e55f4f958d6100ebecb3e9b5d8b74cf6972715c3f54d53",
+          "result_state": "NOT_REPORTED"
+        },
+        "upload_version": {
+          "attempts": [
+            {
+              "attempt_id": "aa2590d3-9d23-455f-94b6-dfb9629ee49d",
+              "attempt_number": 1,
+              "evidence": {
+                "reference": "94469421b0d1815627e14094c0534ccccd1137770eb1ccd4b44db07e3d607d4e",
+                "sha256": "9d5cf4667ea235b31ecc738a5e60748e065069a120e27b8351c0d75c0eec5857",
+                "type": "mutation_result_artifact"
+              },
+              "intent_artifact_sha256": "9b35343acd4fc63d2ef8372679abf6ff7f98c0c8694cd44ea8a6791428bddda7",
+              "intent_at": "2026-12-30T19:50:08.877989+00:00",
+              "intent_state": "RECORDED",
+              "result_at": "2026-12-30T19:52:05.962464+00:00",
+              "result_digest": "3f5a2160550fcc28bc42684274e514fa58449b28f3767b508e5cbbead144057a",
+              "result_state": "APPLIED"
+            }
+          ],
+          "intent_state": "RECORDED",
+          "operation_id": "fd01a596461b57354a40790b303e1ccc4c842a3671bc05910b4277bb56d83aac",
+          "result_state": "APPLIED"
+        }
+      },
+      "proof_evidence_sha256": "bca20adf23f901b2ec92f223621a43de82a60c10d08e9fee1e5f61709bcf77e9",
+      "recovery_status": "NONE",
+      "state": "completed",
+      "state_commit_sha": "0c41dff75199f7259a3df423940f6b36b408d28f",
+      "transitions": [
+        {
+          "from": null,
+          "timestamp": "2026-12-30T19:34:08.208489+00:00",
+          "to": "admitted"
+        },
+        {
+          "from": "admitted",
+          "timestamp": "2026-12-30T19:48:55.888435+00:00",
+          "to": "build_ready"
+        },
+        {
+          "from": "build_ready",
+          "timestamp": "2026-12-30T19:50:08.878012+00:00",
+          "to": "intent_recorded"
+        },
+        {
+          "from": "intent_recorded",
+          "timestamp": "2026-12-30T19:52:05.962483+00:00",
+          "to": "operation_reported"
+        },
+        {
+          "from": "operation_reported",
+          "timestamp": "2026-12-30T19:52:34.101354+00:00",
+          "to": "intent_recorded"
+        },
+        {
+          "from": "intent_recorded",
+          "timestamp": "2026-12-30T19:54:31.891658+00:00",
+          "to": "operation_reported"
+        },
+        {
+          "from": "operation_reported",
+          "timestamp": "2026-12-30T20:26:50.591224+00:00",
+          "to": "intent_recorded"
+        },
+        {
+          "from": "intent_recorded",
+          "timestamp": "2026-12-30T20:28:30.789852+00:00",
+          "to": "operation_reported"
+        },
+        {
+          "from": "operation_reported",
+          "timestamp": "2026-12-30T21:09:41.437855+00:00",
+          "to": "ready_to_persist"
+        },
+        {
+          "from": "ready_to_persist",
+          "timestamp": "2026-12-30T21:09:46.134747+00:00",
+          "to": "completed"
+        }
+      ],
+      "trigger_sources": [
+        "schedule"
+      ],
+      "updated_at": "2026-12-30T21:09:46.134755+00:00",
       "worker": "mahoon-art-magazine"
     }
   ],
