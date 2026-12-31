@@ -4741,7 +4741,7 @@
     "/tag/Osho",
     "/tag/Stephen_William_Hawking"
   ],
-  "baseline_route_count": 4727,
+  "baseline_route_count": 4738,
   "snapshot_derived_route_count": 4670,
   "snapshot_post_route_count": 4090,
   "canonical_post_aliases": {
@@ -10901,11 +10901,7 @@
     "/post/۷-تکنیک-ژاپنی-برای-مقابله-با-تنبلی-1783486077683"
   ],
   "new_snapshot_routes_missing_from_candidate": [],
-  "new_snapshot_tag_routes": [
-    "/tag/%D8%B3%D9%81%D8%B1_%D8%A8%D9%87_%D8%A7%D9%86%D8%AA%D9%87%D8%A7%DB%8C_%D8%B4%D8%A8",
-    "/tag/%D9%84%D9%88%DB%8C%DB%8C_%D9%81%D8%B1%D8%AF%DB%8C%D9%86%D8%A7%D9%86_%D8%B3%D9%84%DB%8C%D9%86",
-    "/tag/%D9%BE%D9%88%DB%8C%D8%A7%D9%86_%D8%A7%D9%88%D8%AD%D8%AF%DB%8C"
-  ],
+  "new_snapshot_tag_routes": [],
   "new_snapshot_tag_routes_missing_from_candidate": [],
   "new_snapshot_pagination_routes": [],
   "new_snapshot_pagination_routes_missing_from_candidate": [],
@@ -10977,15 +10973,6 @@
     "/search",
     "/sitemap.xml"
   ],
-  "new_snapshot_routes": [
-    "/post/2151",
-    "/post/2152",
-    "/post/2153",
-    "/post/2154",
-    "/post/در-حقیقت-آدمی-،-در-یک-سکانس-از-زندگی-اش-گیر-میکند-1798630208306",
-    "/post/ما-زمان-رو-سپری-میکنیم-تا-فراموش-کنیم-زمان-چطوری-سپری-میشه-1798641008347",
-    "/post/کاری-که-در-واقع-1798619408295",
-    "/post/گاهی-قلم-روی-کاغذ-سفید-میلرزد،-1798648208757"
-  ],
+  "new_snapshot_routes": [],
   "new_control_routes": []
 }
