@@ -36,8 +36,20 @@
         "result_state": "APPLIED"
       },
       "promote": {
-        "attempts": [],
-        "intent_state": "NOT_STARTED",
+        "attempts": [
+          {
+            "attempt_id": "26191c4c-d1d4-4c97-9a9a-e2147da8257f",
+            "attempt_number": 1,
+            "evidence": null,
+            "intent_artifact_sha256": "990b4c7d418bcf2155febfc6d33d127da7b8e98b0e9a94d8ceaf8d079e746f94",
+            "intent_at": "2026-12-31T00:59:43.641053+00:00",
+            "intent_state": "RECORDED",
+            "result_at": null,
+            "result_digest": null,
+            "result_state": "NOT_REPORTED"
+          }
+        ],
+        "intent_state": "RECORDED",
         "operation_id": "21a1f4ba2338ca1234113ec49928134daf949cd9968470a77325d72f3985afb8",
         "result_state": "NOT_REPORTED"
       },
@@ -72,7 +84,7 @@
     },
     "proof_evidence_sha256": null,
     "recovery_status": "NONE",
-    "state": "operation_reported",
+    "state": "intent_recorded",
     "state_commit_sha": null,
     "transitions": [
       {
@@ -104,16 +116,21 @@
         "from": "intent_recorded",
         "timestamp": "2026-12-31T00:26:16.074682+00:00",
         "to": "operation_reported"
+      },
+      {
+        "from": "operation_reported",
+        "timestamp": "2026-12-31T00:59:43.641081+00:00",
+        "to": "intent_recorded"
       }
     ],
     "trigger_sources": [
       "schedule"
     ],
-    "updated_at": "2026-12-31T00:26:16.074684+00:00",
+    "updated_at": "2026-12-31T00:59:43.641091+00:00",
     "worker": "mahoon-art-magazine"
   },
   "contract": "MAHOON_PUBLISHER_TRANSACTION_JOURNAL_V2",
-  "generation": 623,
+  "generation": 624,
   "history": [
     {
       "build_bundle_sha256": null,
