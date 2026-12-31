@@ -36,23 +36,27 @@
           {
             "attempt_id": "6fffd2eb-8669-41be-acc7-fa5657e13ca9",
             "attempt_number": 1,
-            "evidence": null,
+            "evidence": {
+              "reference": "048abdf833f080afcdc96559fe1301f0171326aa12776bd60a26d249a6929904",
+              "sha256": "1fd27902b9e9c33b58a005fe65ac5dd6dc33c36417d9b2034544596ff56c7759",
+              "type": "mutation_result_artifact"
+            },
             "intent_artifact_sha256": "ce56bef4ca2f6ff33ea0e0813445ce1712d7cec8cdcd354cf550b99cb68e6922",
             "intent_at": "2026-12-31T00:23:26.664874+00:00",
             "intent_state": "RECORDED",
-            "result_at": null,
-            "result_digest": null,
-            "result_state": "NOT_REPORTED"
+            "result_at": "2026-12-31T00:24:38.644919+00:00",
+            "result_digest": "5b258dd8265abdf4bce4dceddb6c24ae276cc041ea71b2563fca5fbc91d26823",
+            "result_state": "APPLIED"
           }
         ],
         "intent_state": "RECORDED",
         "operation_id": "fc56bd64fb337a0b277dca901222d454c37a3edd34163b3fdccbf5f313ed7705",
-        "result_state": "NOT_REPORTED"
+        "result_state": "APPLIED"
       }
     },
     "proof_evidence_sha256": null,
     "recovery_status": "NONE",
-    "state": "intent_recorded",
+    "state": "operation_reported",
     "state_commit_sha": null,
     "transitions": [
       {
@@ -69,16 +73,21 @@
         "from": "build_ready",
         "timestamp": "2026-12-31T00:23:26.664893+00:00",
         "to": "intent_recorded"
+      },
+      {
+        "from": "intent_recorded",
+        "timestamp": "2026-12-31T00:24:38.644940+00:00",
+        "to": "operation_reported"
       }
     ],
     "trigger_sources": [
       "schedule"
     ],
-    "updated_at": "2026-12-31T00:23:26.664896+00:00",
+    "updated_at": "2026-12-31T00:24:38.644943+00:00",
     "worker": "mahoon-art-magazine"
   },
   "contract": "MAHOON_PUBLISHER_TRANSACTION_JOURNAL_V2",
-  "generation": 620,
+  "generation": 621,
   "history": [
     {
       "build_bundle_sha256": null,
