@@ -40,18 +40,22 @@
           {
             "attempt_id": "9aadc369-8080-4eb8-95c7-944a38b3fd5c",
             "attempt_number": 1,
-            "evidence": null,
+            "evidence": {
+              "reference": "9b6d4c949c7f275e794ed47d26d3812970ddefbc3a4d31bd3138f9d34beb4aa1",
+              "sha256": "ab6fb4765ab7ee85c3286e34dd746c19d42cdaada8e26f6983f8c28b5157ed30",
+              "type": "mutation_result_artifact"
+            },
             "intent_artifact_sha256": "c307362a2efd37b139229279bced4e594b1522ddd30d346dd0de87c58a88561a",
             "intent_at": "2026-12-31T22:13:42.822604+00:00",
             "intent_state": "RECORDED",
-            "result_at": null,
-            "result_digest": null,
-            "result_state": "NOT_REPORTED"
+            "result_at": "2026-12-31T22:15:56.255630+00:00",
+            "result_digest": "6bc10f56f5da02cb17e1cbb41e762e34c7d1b0ab7e57c76e0090d0a88482a95c",
+            "result_state": "APPLIED"
           }
         ],
         "intent_state": "RECORDED",
         "operation_id": "afb06dc9279139913611ec2c9deea41c3eeda1a3cd30bbe09a8f77e0d6269aeb",
-        "result_state": "NOT_REPORTED"
+        "result_state": "APPLIED"
       },
       "rollback": {
         "attempts": [],
@@ -84,7 +88,7 @@
     },
     "proof_evidence_sha256": null,
     "recovery_status": "NONE",
-    "state": "intent_recorded",
+    "state": "operation_reported",
     "state_commit_sha": null,
     "transitions": [
       {
@@ -121,16 +125,21 @@
         "from": "operation_reported",
         "timestamp": "2026-12-31T22:13:42.822621+00:00",
         "to": "intent_recorded"
+      },
+      {
+        "from": "intent_recorded",
+        "timestamp": "2026-12-31T22:15:56.255645+00:00",
+        "to": "operation_reported"
       }
     ],
     "trigger_sources": [
       "schedule"
     ],
-    "updated_at": "2026-12-31T22:13:42.822624+00:00",
+    "updated_at": "2026-12-31T22:15:56.255648+00:00",
     "worker": "mahoon-art-magazine"
   },
   "contract": "MAHOON_PUBLISHER_TRANSACTION_JOURNAL_V2",
-  "generation": 644,
+  "generation": 645,
   "history": [
     {
       "build_bundle_sha256": null,
